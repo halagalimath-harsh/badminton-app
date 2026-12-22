@@ -6,7 +6,7 @@ People create an account with email and password, then start a private group or 
 
 ## Switch on accounts (Supabase)
 
-Until this is done, the app opens without login and keeps scores on the phone only.
+This is already set up for the `daily-badminton` project. Follow these steps to use another project. Without one, the app opens without login and keeps scores on the phone only.
 
 1. Create a project at supabase.com.
 2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it.

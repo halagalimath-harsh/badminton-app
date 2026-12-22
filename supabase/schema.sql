@@ -133,7 +133,7 @@ begin
     'matches', (select count(*) from public.matches where not deleted));
 end $$;
 
-revoke execute on function public.stamp(), public.new_user(), public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats() from public, anon;
+revoke execute on function public.stamp(), public.new_user(), public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats() from public, anon, authenticated;
 grant execute on function public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats() to authenticated;
 
 -- Live updates to every phone in the group.
