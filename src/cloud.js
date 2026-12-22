@@ -1,0 +1,80 @@
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_KEY, SUPABASE_URL } from './config';
+
+export const sb = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } }) : null;
+if (sb) AppState.addEventListener('change', s => s === 'active' ? sb.auth.startAutoRefresh() : sb.auth.stopAutoRefresh());
+
+// Plain words for the errors people meet.
+export function why(e) {
+  const m = String(e?.message || e || ''), c = e?.code;
+  if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Email or password is not correct.';
+  if (c === 'user_already_exists' || /already registered/i.test(m)) return 'This email already has an account. Log in instead.';
+  if (c === 'email_not_confirmed') return 'This email is not confirmed yet. Enter the code we emailed you.';
+  if (c === 'weak_password' || /password should/i.test(m)) return 'Choose a stronger password, with 8 characters or more.';
+  if (c === 'email_address_invalid' || /invalid.*email|validate email/i.test(m)) return 'Check the email address.';
+  if (c === 'otp_expired' || /token has expired|invalid.*token/i.test(m)) return 'That code is wrong or too old. Ask for a new one.';
+  if (c === 'email_address_not_authorized' || /not authorized/i.test(m)) return 'The app cannot send email yet. Please tell the person who runs it.';
+  if (/rate limit|too many|security purposes/i.test(m)) return 'Too many tries. Wait a few minutes and try again.';
+  if (offline(e)) return 'No internet connection. Try again when you are online.';
+  if (/^(No group|You already|Log in)/.test(m)) return m + '.';
+  return 'Something went wrong. Please try again.';
+}
+export const offline = e => /network|fetch|timeout|abort/i.test(String(e?.message || e?.name || '')) || e?.status === 0 || e?.status >= 500;
+
+const Ctx = createContext(null);
+export const useCloud = () => useContext(Ctx);
+const K = 'cloud:me';
+// Group scores do not stay on a phone after logging out.
+const wipe = async () => { try { await new Promise(r => setTimeout(r, 300)); const k = await AsyncStorage.getAllKeys(); await AsyncStorage.multiRemove(k.filter(x => x === K || x.startsWith('group:'))); } catch {} };
+
+export function CloudProvider({ children }) {
+  const [v, setV] = useState({ ready: !sb, user: null, name: '', groups: null, gid: null, link: null, fail: false, recover: false }), ref = useRef(v);
+  const put = o => { ref.current = { ...ref.current, ...o }; setV(ref.current); const { user, name, groups, gid, link } = ref.current; if (user) AsyncStorage.setItem(K, JSON.stringify({ uid: user.id, name, groups, gid, link })).catch(() => {}); };
+  const refresh = async () => {
+    const id = ref.current.user?.id; if (!id) return;
+    const [p, g] = await Promise.all([sb.from('profiles').select('name').eq('id', id).maybeSingle(), sb.from('groups').select('id,name,code,owner').order('created_at')]);
+    if (ref.current.user?.id !== id) return; if (p.error || g.error) { put({ fail: true }); return; }
+    put({ fail: false, name: p.data?.name ?? 'Player', groups: g.data, gid: g.data.some(x => x.id === ref.current.gid) ? ref.current.gid : g.data[0]?.id ?? null });
+    sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', id).then(() => {}, () => {});
+  };
+  useEffect(() => {
+    if (!sb) return;
+    const enter = async s => {
+      const user = s?.user ?? null;
+      if (!user) { ref.current = { ready: true, user: null, name: '', groups: null, gid: null, link: null, fail: false, recover: false }; setV(ref.current); return; }
+      if (ref.current.user?.id === user.id) return;
+      let old = null; try { old = JSON.parse(await AsyncStorage.getItem(K)); } catch {}
+      if (old?.uid !== user.id) old = null;
+      put({ ready: true, user: { id: user.id, email: user.email }, name: old?.name ?? user.user_metadata?.name ?? '', groups: old?.groups ?? null, gid: old?.gid ?? null, link: old?.link ?? null });
+      refresh().catch(() => put({ fail: true }));
+    };
+    // Supabase asks us not to wait on its own calls inside this callback.
+    const { data } = sb.auth.onAuthStateChange((ev, s) => { setTimeout(() => enter(s), 0); });
+    const a = AppState.addEventListener('change', s => { if (s === 'active') refresh().catch(() => {}); });
+    return () => { data.subscription.unsubscribe(); a.remove(); };
+  }, []);
+  const call = async p => { try { const { data, error } = await p; return error ? { error: why(error), raw: error } : { data }; } catch (e) { return { error: why(e), raw: e }; } };
+  const joined = async (r, isNew) => { if (r.error) return r; const g = Array.isArray(r.data) ? r.data[0] : r.data, row = { id: g.id, name: g.name, code: g.code, owner: g.owner }; put({ groups: [...(ref.current.groups ?? []).filter(x => x.id !== g.id), row], gid: g.id, link: { gid: g.id, isNew } }); return r; };
+  const api = {
+    ...v, on: !!sb, group: v.groups?.find(g => g.id === v.gid) ?? null, refresh,
+    signUp: (name, email, password) => call(sb.auth.signUp({ email, password, options: { data: { name } } })),
+    logIn: (email, password) => call(sb.auth.signInWithPassword({ email, password })),
+    verify: (email, token, type) => call(sb.auth.verifyOtp({ email, token, type })),
+    resend: email => call(sb.auth.resend({ type: 'signup', email })),
+    forgot: email => call(sb.auth.resetPasswordForEmail(email)),
+    newPassword: password => call(sb.auth.updateUser({ password })),
+    logOut: async () => { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); },
+    setRecover: recover => put({ recover }),
+    rename: async name => { const r = await call(sb.from('profiles').update({ name }).eq('id', v.user.id)); if (!r.error) put({ name }); return r; },
+    createGroup: async n => joined(await call(sb.rpc('create_group', { group_name: n })), true),
+    joinGroup: async c => joined(await call(sb.rpc('join_group', { invite: c })), false),
+    leaveGroup: async g => { const r = await call(sb.rpc('leave_group', { g })); if (!r.error) { const groups = ref.current.groups.filter(x => x.id !== g); put({ groups, gid: groups[0]?.id ?? null, link: null }); } return r; },
+    pickGroup: gid => put({ gid }), linked: () => put({ link: null }),
+    deleteAccount: async () => { const r = await call(sb.rpc('delete_account')); if (!r.error) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); } return r; },
+    stats: () => call(sb.rpc('app_stats')),
+  };
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}

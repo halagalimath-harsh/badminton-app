@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F, avColor } from './theme';
+import { C, F, TINT, avColor } from './theme';
 import { Icon } from './art';
 
 export const T = ({ s = 16, f = F.body, c = C.ink, a, style, children, ...p }) =>
   <Text maxFontSizeMultiplier={1.25} {...p} style={[{ fontFamily: f, fontSize: s, lineHeight: Math.round(s * (s > 24 ? 1.08 : 1.35)), color: c, textAlign: a }, style]}>{children}</Text>;
 
-export const Bg = ({ children }) => <LinearGradient colors={[C.bg0, C.bg1, C.bg2]} locations={[0, .45, 1]} style={{ flex: 1 }}>{children}</LinearGradient>;
+export const Bg = ({ children, style }) => <View style={[{ flex: 1, backgroundColor: C.bg }, style]}>{children}</View>;
 
 export function Tap({ onPress, style, children, label, disabled, scale = .96, ...p }) {
   const v = useRef(new Animated.Value(1)).current, to = x => Animated.spring(v, { toValue: x, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 6 }).start();
@@ -16,11 +16,11 @@ export function Tap({ onPress, style, children, label, disabled, scale = .96, ..
     <Animated.View style={[style, { transform: [{ scale: v }] }, disabled && { opacity: .45 }]}>{children}</Animated.View></Pressable>;
 }
 
-export function Btn({ title, onPress, icon, kind = 'ghost', style, outer, disabled, testID }) {
-  const g = kind === 'go' ? ['#ffe07a', C.goldD] : kind === 'A' ? C.A : kind === 'B' ? C.B : null, col = kind === 'go' ? C.dark : C.ink;
-  const inner = <>{icon && <Icon n={icon} size={20} color={col} w={2.4} />}<T f={F.bold} c={col} s={16}>{title}</T></>;
-  return <Tap onPress={onPress} disabled={disabled} testID={testID} outer={outer} style={[st.btn, !g && st.ghost, g && st.glow, style]}>
-    {g ? <LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.bi}>{inner}</LinearGradient> : <View style={st.bi}>{inner}</View>}</Tap>;
+const KIND = { go: [C.coral, '#fff'], dark: [C.ink, '#fff'], white: ['#fff', C.coral], soft: [C.soft, C.ink], blue: [C.blue, '#fff'] };
+export function Btn({ title, onPress, icon, kind = 'soft', style, outer, disabled, busy, testID }) {
+  const [bg, col] = KIND[kind];
+  return <Tap onPress={onPress} disabled={disabled || busy} testID={testID} outer={outer} style={[st.btn, { backgroundColor: bg }, style]}>
+    {busy ? <ActivityIndicator color={col} /> : <>{icon && <Icon n={icon} size={20} color={col} w={2.4} />}<T f={F.bold} c={col} s={17} a="center" style={{ flexShrink: 1 }}>{title}</T></>}</Tap>;
 }
 
 export const Avatar = ({ p, size = 44, ring }) => (
@@ -32,34 +32,36 @@ export const Avatar = ({ p, size = 44, ring }) => (
   </View>);
 const initials = n => { const w = (n || '?').trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : [...w[0]].slice(0, 2).join('')).toUpperCase(); };
 
-export const Card = ({ style, children, colors }) => <LinearGradient colors={colors ?? [C.card2, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.card, style]}>{children}</LinearGradient>;
+export const Card = ({ style, children, bg = C.soft }) => <View style={[st.card, { backgroundColor: bg }, style]}>{children}</View>;
+export const Tile = ({ v, l, c = 0, style }) => <Card bg={TINT[c][0]} style={[{ flex: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 12 }, style]}><T s={36} f={F.num} c={TINT[c][1]} numberOfLines={1} adjustsFontSizeToFit>{v}</T><T s={14} f={F.bold} c={TINT[c][1]} a="center">{l}</T></Card>;
 
 export const Seg = ({ opts, value, onChange, style }) => (
-  <View style={[st.seg, style]}>{opts.map(([v, l]) => <Pressable key={String(v)} testID={'seg-' + v} accessibilityRole="button" accessibilityState={{ selected: v === value }} onPress={() => onChange(v)} style={[st.segi, v === value && { backgroundColor: C.ink }]}>
-    <T s={15} f={F.bold} c={v === value ? C.dark : C.mut} numberOfLines={1}>{l}</T></Pressable>)}</View>);
+  <View style={[st.seg, style]}>{opts.map(([v, l]) => <Pressable key={String(v)} testID={'seg-' + v} accessibilityRole="button" accessibilityState={{ selected: v === value }} onPress={() => onChange(v)} style={[st.segi, v === value && { backgroundColor: '#fff', ...st.lift }]}>
+    <T s={15} f={F.bold} c={v === value ? C.ink : C.mut} numberOfLines={1}>{l}</T></Pressable>)}</View>);
 
-export function Page({ title, right, children, pad = true }) {
+export const Head = ({ title, onBack, right }) => { const i = useSafeAreaInsets(); return <View style={[st.row, { paddingTop: i.top + 12, paddingHorizontal: 20, paddingBottom: 10, gap: 10, minHeight: i.top + 66 }]}>
+  {onBack && <Tap onPress={onBack} label="Back" testID="back" style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n="back" /></Tap>}<T s={36} f={F.num} style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">{title}</T>{right}</View>; };
+export function Page({ title, right, onBack, children, top, bar = true }) {
   const i = useSafeAreaInsets();
-  return <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 130 + i.bottom, alignItems: 'center' }}>
-    <View style={{ width: '100%', maxWidth: 620 }}>
-      {title && <View style={{ paddingTop: i.top + 14, paddingHorizontal: 18, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T s={38} f={F.num}>{title}</T>{right}</View>}
-      <View style={pad && { paddingHorizontal: 18, gap: 18 }}>{children}</View>
-    </View></ScrollView>;
+  return <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: (bar ? 116 : 30) + i.bottom, alignItems: 'center' }}>
+    <View style={{ width: '100%', maxWidth: 640 }}>{top}{title && <Head title={title} right={right} onBack={onBack} />}<View style={{ paddingHorizontal: 20, paddingTop: top ? 20 : 6, gap: 22 }}>{children}</View></View></ScrollView>;
 }
+export const H = ({ children, right }) => <View style={[st.row, { justifyContent: 'space-between', minHeight: 44, marginBottom: -12 }]}><T s={26} f={F.head} accessibilityRole="header">{children}</T>{right}</View>;
+export const Row = ({ icon, title, sub, onPress, right, color = C.ink, testID }) => <Tap onPress={onPress} disabled={!onPress} testID={testID} scale={.98} style={[st.row, { opacity: 1, gap: 14, minHeight: 62, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line }]}><View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={21} color={color} /></View><View style={{ flex: 1 }}><T s={17} f={F.bold} c={color}>{title}</T>{!!sub && <T s={14} c={C.mut}>{sub}</T>}</View>{right ?? (onPress && <Icon n="right" size={19} color={C.mut} />)}</Tap>;
 
 export function Sheet({ open, onClose, children }) {
   const i = useSafeAreaInsets(), { height } = useWindowDimensions();
   return <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: '#010d10b0' }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: '#171a2b99' }}>
       <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={() => { Keyboard.dismiss(); onClose(); }} />
-      <LinearGradient colors={['#13524f', C.bg1]} style={{ width: '100%', maxWidth: 620, maxHeight: height * .88, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderBottomWidth: 0, borderColor: C.line }}>
-        <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#ffffff55', marginTop: 10 }} />
+      <View style={{ width: '100%', maxWidth: 640, maxHeight: height * .9, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: '#fff' }}>
+        <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5d8e3', marginTop: 10 }} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 24 + i.bottom, gap: 18 }}>{open ? children : null}</ScrollView>
-      </LinearGradient>
+      </View>
     </KeyboardAvoidingView></Modal>;
 }
 
-export const Input = ({ style, ...p }) => <TextInput placeholderTextColor="#7fb0aa" selectionColor={C.gold} maxFontSizeMultiplier={1.25} {...p} style={[st.input, style]} />;
+export const Input = ({ style, ...p }) => <TextInput placeholderTextColor="#767b91" selectionColor={C.coral} maxFontSizeMultiplier={1.25} {...p} style={[st.input, style]} />;
 
 export function Pop({ children, k, style }) { // springs whenever k changes
   const v = useRef(new Animated.Value(1)).current, first = useRef(true);
@@ -73,16 +75,19 @@ export function Float({ children, style, by = 10 }) {
 }
 export function Confetti() {
   const { width, height } = useWindowDimensions();
-  const [bits] = useState(() => [...Array(36)].map((_, i) => ({ x: Math.random(), d: Math.random() * 900, r: 200 + Math.random() * 700, w: 7 + Math.random() * 7, c: [C.gold, C.A[0], C.B[0], '#fff', '#5ff0b0'][i % 5], v: new Animated.Value(0) })));
+  const [bits] = useState(() => [...Array(36)].map((_, i) => ({ x: Math.random(), d: Math.random() * 900, r: 200 + Math.random() * 700, w: 7 + Math.random() * 7, c: [C.sun, '#fff', '#7fd8ff', '#ffe9b0', '#5ff0b0'][i % 5], v: new Animated.Value(0) })));
   useEffect(() => { const a = Animated.parallel(bits.map(b => Animated.timing(b.v, { toValue: 1, delay: b.d, duration: 2600, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }))); a.start(); return () => a.stop(); }, []);
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bits.map((b, i) => <Animated.View key={i} style={{ position: 'absolute', left: b.x * width, top: -20, width: b.w, height: b.w * 1.6, borderRadius: 2, backgroundColor: b.c, transform: [{ translateY: b.v.interpolate({ inputRange: [0, 1], outputRange: [0, height + 60] }) }, { rotate: b.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', b.r + 'deg'] }) }] }} />)}</View>;
 }
 
 export const st = StyleSheet.create({
-  btn: { borderRadius: 16, minHeight: 50 }, bi: { borderRadius: 15, minHeight: 50, flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-  ghost: { borderWidth: 1.5, borderColor: '#ffffff38', backgroundColor: '#ffffff12' }, glow: { shadowColor: '#000', shadowOpacity: .35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
-  card: { borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#ffffff1c', overflow: 'hidden' },
-  seg: { flexDirection: 'row', backgroundColor: '#02151999', borderRadius: 14, padding: 4 }, segi: { flex: 1, minHeight: 42, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
-  input: { minHeight: 50, borderRadius: 14, borderWidth: 1.5, borderColor: '#ffffff45', backgroundColor: '#02151999', color: '#fff', fontFamily: F.body, fontSize: 17, paddingHorizontal: 14, paddingVertical: 10 },
+  btn: { borderRadius: 18, minHeight: 54, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
+  lift: { shadowColor: '#171a2b', shadowOpacity: .14, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  card: { borderRadius: 24, padding: 16, overflow: 'hidden' },
+  seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: 16, padding: 4 }, segi: { flex: 1, minHeight: 44, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  input: { minHeight: 54, borderRadius: 16, borderWidth: 1.5, borderColor: '#c9cddb', backgroundColor: '#fff', color: C.ink, fontFamily: F.body, fontSize: 17, paddingHorizontal: 15, paddingVertical: 10 },
   row: { flexDirection: 'row', alignItems: 'center' },
 });
+
+export const Field = ({ label, right, ...p }) => <View style={{ gap: 6 }}><T s={15} f={F.bold}>{label}</T><View><Input accessibilityLabel={label} {...p} style={right && { paddingRight: 70 }} />{right && <View style={{ position: 'absolute', right: 4, top: 4 }}>{right}</View>}</View></View>;
+export const Faces = ({ ids, players, size = 36, ring = '#fff' }) => <View style={st.row}>{ids.map((i, k) => <View key={i} style={{ marginLeft: k ? -size * .3 : 0 }}><Avatar p={players[i]} size={size} ring={ring} /></View>)}</View>;

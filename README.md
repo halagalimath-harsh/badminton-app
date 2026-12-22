@@ -2,7 +2,24 @@
 
 An iPhone and Android app for a group that plays badminton every day. Live scoring, top performer, rankings, records and match history. Built with Expo (React Native), one codebase for both phones.
 
-Scores are stored on the phone. There is no server and no login. Use Players > "Back up or move to another phone" to copy them.
+People create an account with email and password, then start a private group or join one with an invite code. Everyone in the group sees the same players, matches and live score. Scoring keeps working without internet and is sent later.
+
+## Switch on accounts (Supabase)
+
+Until this is done, the app opens without login and keeps scores on the phone only.
+
+1. Create a project at supabase.com.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it.
+3. Open **Authentication > Sign In / Providers > Email** and turn off **Confirm email** until step 6 is done. Supabase's own test email only reaches your project team.
+4. From **Connect** or **API Keys**, copy the project URL and the **publishable** key into `src/config.js`. Both are public by design; the rules in `schema.sql` protect the data. Never put a secret or `service_role` key in this repository.
+5. To see user counts in the app (Me > App users), create your own account in the app, then run this in the SQL Editor with your email:
+
+   ```sql
+   insert into app_admins select id from auth.users where email = 'you@example.com';
+   ```
+
+   The full list of accounts is in Supabase under **Authentication > Users**.
+6. For "Forgot password" and email confirmation, add an email service such as Brevo under **Authentication > SMTP**, then put `{{ .Token }}` in the "Reset password" and "Confirm sign up" email templates, because the app asks for a code.
 
 ## Try it on your phone
 
@@ -43,8 +60,10 @@ npx eas-cli@latest submit -p ios
 | `App.js` | Tabs and navigation |
 | `src/rules.js` | Scoring, serve rotation, ratings, ranking, records |
 | `src/screens/Live.js` | Live scoring, who serves next, fixing the serve, winning shots |
-| `src/store.js` | Saved data, sample data, suggested matches |
-| `src/screens/` | Home, Setup, Live, Ranking, History, Players |
+| `src/store.js` | Saved data, sending and receiving scores, suggested matches |
+| `src/cloud.js`, `src/clean.js` | Login, groups, and checks on data from other phones |
+| `supabase/schema.sql` | Database tables and privacy rules |
+| `src/screens/` | Home, Setup, Live, Ranking, Matches, Me, Players, login |
 | `src/art.js`, `src/theme.js` | Drawings, icons, colours |
 | `test/` | Rules tests: `npm test` |
 

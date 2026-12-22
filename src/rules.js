@@ -70,8 +70,8 @@ export function records(ms, day, team) {
   }
   const vs = x => `${team(x.w)} beat ${team(x.v)} ${x.h}–${x.l}`;
   if (back.d >= 3) games.push({ k: 'run', t: 'Best comeback', ids: back.w, s: `${team(back.w)} ${back.w.length > 1 ? 'were' : 'was'} ${back.at} down and still won ${back.h}–${back.l}`, m: back.m });
-  games.push({ k: 'clock', t: 'Closest game', ids: close.w, s: vs(close), m: close.m });
-  if (big !== close) games.push({ k: 'bolt', t: 'Biggest win', ids: big.w, s: vs(big) + `, by ${n(big.d, 'point', 'points')}`, m: big.m });
+  if (big !== close) games.push({ k: 'clock', t: 'Closest game', ids: close.w, s: vs(close), m: close.m });
+  games.push({ k: 'bolt', t: 'Biggest win', ids: big.w, s: vs(big) + `, by ${n(big.d, 'point', 'points')}`, m: big.m });
   if (run.n > 2) games.push({ k: 'fire', t: 'Most points in a row', ids: run.w, s: `${team(run.w)} won ${run.n} points in a row against ${team(run.v)}`, m: run.m });
   games.push({ k: 'star', t: 'Highest team score', ids: hi.w, s: `${team(hi.w)} scored ${hi.h} in one game, against ${team(hi.v)}`, why: 'The whole team’s points, whoever was serving', m: hi.m });
   return { people, games: games.map(({ m, ...r }) => ({ ...r, day: day(m.ts) })) };

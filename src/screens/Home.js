@@ -1,48 +1,36 @@
 import React from 'react';
-import { View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
-import { Crown, Hall, Shuttle } from '../art';
-import { Avatar, Btn, Card, Float, Page, T, Tap, st } from '../ui';
-import { clearAll, demoData, inRange, longToday, plural, useStore } from '../store';
+import { Crown, Icon, Player, Shuttle } from '../art';
+import { Avatar, Btn, Card, Float, H, Page, T, Tap, Tile, st } from '../ui';
+import { inRange, longToday, plural, today, useStore } from '../store';
+import { useCloud } from '../cloud';
 import { liveState, table } from '../rules';
 import MatchCard from '../MatchCard';
 
-export default function Home({ go, edit }) {
-  const X = useStore(), { S, name, team } = X, i = useSafeAreaInsets(), { width } = useWindowDimensions(), w = Math.min(width, 620);
-  const ms = inRange(S.matches, 'today'), tb = table(ms), top = tb[0], none = !X.active.length;
-  const hi = Math.max(0, ...ms.flatMap(m => m.games.flatMap(g => [g.a, g.b]))), pts = ms.flatMap(m => m.games).reduce((n, g) => n + g.a + g.b, 0);
-  const L = S.live && liveState(S.live);
-  return <Page pad={false}>
-    <View style={{ height: 330 + i.top, overflow: 'hidden' }}>
-      <Hall width={w} height={330 + i.top} />
-      <Float style={{ position: 'absolute', right: w * .16, top: i.top + 44 }}><Shuttle size={74} tilt={62} /></Float>
-      <LinearGradient colors={['#04262b00', '#04262b']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 130 }} />
-      <View style={{ position: 'absolute', left: 18, right: 18, bottom: 6 }}>
-        <T c={C.ink} f={F.bold}>{longToday()}</T>
-        <T s={50} f={F.num} style={{ textShadowColor: '#021519', textShadowRadius: 12 }}>Daily Badminton</T>
-      </View>
-    </View>
-    <View style={{ paddingHorizontal: 18, gap: 18, paddingTop: 10 }}>
-      {S.demo && <Card colors={['#6b4a12', '#4a3410']} style={[st.row, { gap: 12, paddingVertical: 10 }]}><T style={{ flex: 1 }} s={15}>These are sample players and scores.</T><Btn title="Clear" testID="clear" onPress={() => { clearAll(X); go('players'); }} /></Card>}
-      {L && <Tap onPress={() => go('live')} testID="resume" style={st.glow}><LinearGradient colors={[C.A[1], '#7a2f86', C.B[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 22, padding: 16, gap: 4 }}>
-        <T f={F.bold} s={15}>Match in progress. Tap to continue</T>
-        <View style={[st.row, { justifyContent: 'space-between', gap: 10 }]}><T style={{ flex: 1 }} f={F.bold}>{team(S.live.a)}</T><T s={40} f={F.num}>{L.g.A} : {L.g.B}</T><T style={{ flex: 1 }} a="right" f={F.bold}>{team(S.live.b)}</T></View>
-      </LinearGradient></Tap>}
-      {none ? <Card style={{ gap: 14 }}><T s={28} f={F.head}>Who plays with you?</T><T c={C.mut}>Add your group once. After that, starting a match takes two taps.</T>
-        <Btn kind="go" icon="plus" title="Add players" onPress={() => go('players')} testID="addp" /><Btn title="Look around with sample players" onPress={() => X.change(() => demoData())} testID="demo" /></Card>
-        : <Btn kind="go" title={L ? 'Continue match' : 'Start a match'} onPress={() => go(L ? 'live' : 'setup')} testID="startm" />}
-      {top && <Tap onPress={() => go('ranking')} scale={.98} style={st.glow}><LinearGradient colors={['#ffe07a', '#f7a928', '#e8622f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 18, overflow: 'hidden' }}>
-        <View style={{ position: 'absolute', right: -24, bottom: -34, opacity: .35 }}><Shuttle size={170} tilt={-28} /></View>
-        <View style={[st.row, { gap: 16 }]}><View style={{ alignItems: 'center' }}><Crown size={40} /><Avatar p={S.players[top.id]} size={74} ring="#fff" /></View>
-          <View style={{ flex: 1 }}><T f={F.bold} c={C.dark}>Today’s top performer</T><T s={42} f={F.num} c={C.dark} numberOfLines={1} adjustsFontSizeToFit>{name(top.id)}</T>
-            <T f={F.bold} c={C.dark}>{top.w} of {top.n} won, {top.pf} points</T></View></View>
-      </LinearGradient></Tap>}
-      {!none && <View style={{ flexDirection: 'row', gap: 10 }}>{[[ms.length, 'Matches'], [pts, 'Rallies'], [hi || '–', 'Best team score']].map(([v, l], k) => <Card key={l} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 6 }}><T s={40} f={F.num} c={[C.B[0], '#ffa27c', C.gold][k]}>{v}</T><T s={14} c={C.mut} a="center">{l}</T></Card>)}</View>}
-      {!!S.matches.length && <View style={{ gap: 10 }}><View style={[st.row, { justifyContent: 'space-between' }]}><T s={26} f={F.head}>Latest matches</T><Tap onPress={() => go('history')} style={{ padding: 10 }}><T f={F.bold} c={C.gold}>See all</T></Tap></View>
-        {S.matches.slice(-3).reverse().map(m => <MatchCard key={m.id} m={m} onPress={() => edit(m)} />)}</View>}
-      {!none && !S.matches.length && <T c={C.mut} a="center">{plural(X.active.length, 'player')} ready. Your first match will appear here.</T>}
-    </View>
+export const toggleHere = (X, id) => { const a = new Set(X.away); a.has(id) ? a.delete(id) : a.add(id); X.setting({ away: { day: today(), ids: [...a] } }); };
+
+export default function Home({ go, edit, who }) {
+  const X = useStore(), cloud = useCloud(), { S, name, team } = X, i = useSafeAreaInsets(), w = Math.min(useWindowDimensions().width, 640), h = Math.min(w * .84, 380);
+  const ms = inRange(S.matches, 'today'), tb = table(ms), top = tb[0], mine = tb.find(x => x.id === X.me), few = X.active.length < 2, L = S.live && liveState(S.live);
+  const hi = Math.max(0, ...ms.flatMap(m => m.games.flatMap(g => [g.a, g.b]))), pts = ms.flatMap(m => m.games).reduce((n, g) => n + g.a + g.b, 0), art = Math.min(h * .62, 210);
+  const hero = <View style={{ height: h + i.top, backgroundColor: C.hero, borderBottomLeftRadius: 38, borderBottomRightRadius: 38, overflow: 'hidden' }}>
+    <View style={{ position: 'absolute', right: -h * .2, top: i.top + h * .16, width: h, height: h, borderRadius: h, backgroundColor: C.heroL }} />
+    <Player size={art} style={{ position: 'absolute', right: 2, bottom: 6 }} />
+    <Float style={{ position: 'absolute', right: art * .6, top: i.top + 14 }}><Shuttle size={46} tilt={-42} /></Float>
+    <View style={{ flex: 1, paddingTop: i.top + 18, paddingLeft: 22, paddingBottom: 26, justifyContent: 'space-between', width: w * .62 }}>
+      <View style={{ maxWidth: w * .5 }}><T s={18} f={F.bold} c="#fff" numberOfLines={1}>{X.me ? 'Hi ' + name(X.me) : 'Daily Badminton'}</T><T s={15} f={F.bold} c="#fff" numberOfLines={1}>{cloud.group?.name ?? longToday()}</T></View>
+      {L ? <View><T s={18} f={F.bold} c="#fff">Match is on</T><T s={74} f={F.num} c="#fff">{L.g.A}–{L.g.B}</T></View> : <T s={Math.min(46, w * .117)} f={F.num} c="#fff">{few ? 'Add your friends and play' : 'Ready for today’s game?'}</T>}
+      <Btn kind="white" title={L ? 'Open match' : few ? 'Add players' : 'Start match'} onPress={() => go(L ? 'live' : few ? 'players' : 'setup')} testID={L ? 'resume' : 'startm'} outer={{ alignSelf: 'flex-start' }} style={{ paddingHorizontal: 24 }} />
+    </View></View>;
+  return <Page top={hero}>
+    {L && <T a="center" f={F.bold} style={{ marginBottom: -8 }}>{team(S.live.a)} against {team(S.live.b)}</T>}
+    <View style={{ gap: 22 }}><H>Today</H><View style={{ flexDirection: 'row', gap: 10 }}><Tile v={ms.length} l="Matches" c={0} /><Tile v={pts} l="Points played" c={1} />{X.me ? <Tile v={mine ? `${mine.w} of ${mine.n}` : '0'} l="You won" c={2} /> : <Tile v={hi} l="Best score" c={2} />}</View></View>
+    {top && <Tap onPress={() => who(top.id)} scale={.98} testID="top"><Card bg={C.ink} style={[st.row, { gap: 16, padding: 18 }]}><View style={{ position: 'absolute', right: -30, top: -34, width: 150, height: 150, borderRadius: 75, backgroundColor: '#262b45' }} /><View style={{ alignItems: 'center' }}><Crown size={34} /><Avatar p={S.players[top.id]} size={62} ring={C.sun} /></View><View style={{ flex: 1 }}><T s={15} f={F.bold} c={C.sun}>Top performer today</T><T s={38} f={F.num} c="#fff" numberOfLines={1} adjustsFontSizeToFit>{name(top.id)}</T><T s={15} c="#d5d9ea">{plural(top.pf, 'team point')}</T></View><View style={{ alignItems: 'center' }}><T s={46} f={F.num} c="#fff">{top.w}</T><T s={15} f={F.bold} c="#fff">won</T></View></Card></Tap>}
+    {X.active.length > 0 && <View style={{ gap: 20 }}><H>Who is here today?</H><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}>{X.active.map(p => { const on = !X.away.includes(p.id); return <Tap key={p.id} selected={on} label={`${p.name}, ${on ? 'here' : 'away'}`} testID="here" onPress={() => toggleHere(X, p.id)} style={{ alignItems: 'center', width: 70, gap: 4 }}><View style={{ opacity: on ? 1 : .35 }}><Avatar p={p} size={56} ring={on ? '#20b486' : C.line} /></View>{on && <View style={{ position: 'absolute', right: 2, top: 42, width: 22, height: 22, borderRadius: 11, backgroundColor: '#0b8a68', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon n="check" size={12} color="#fff" w={4} /></View>}<T s={15} f={F.bold} c={on ? C.ink : C.mut} numberOfLines={1}>{p.name}</T></Tap>; })}
+      <Tap onPress={() => go('players')} testID="addp" style={{ alignItems: 'center', width: 70, gap: 4 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" size={26} color={C.coral} /></View><T s={15} f={F.bold} c={C.coral}>Add</T></Tap></ScrollView></View>}
+    {S.matches.length > 0 ? <View style={{ gap: 12 }}><H right={<Tap onPress={() => go('history')} style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>See all</T></Tap>}>Latest matches</H><View />{S.matches.slice(-3).reverse().map(m => <MatchCard key={m.id} m={m} onPress={() => edit(m)} />)}</View>
+      : <Card style={{ gap: 14 }}><T s={24} f={F.head}>How it works</T>{['Add the names of everyone who plays', 'Pick two or four players and start', 'Tap the side that wins each point'].map((t, k) => <View key={t} style={[st.row, { gap: 12 }]}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: [C.coral, C.blue, '#0b8a68'][k], alignItems: 'center', justifyContent: 'center' }}><T f={F.bold} c="#fff">{k + 1}</T></View><T style={{ flex: 1 }}>{t}</T></View>)}</Card>}
   </Page>;
 }
