@@ -31,7 +31,7 @@ const Name = ({ children, me }) => <View style={{ backgroundColor: me ? C.sun : 
 
 // The court from above and behind. Players on court, waiting players on the bench.
 export function Court({ X, a, b, bench = [], score, onPress, onEmpty, note }) {
-  const w = Math.min(useWindowDimensions().width, 640) - 40, h = Math.min(w * .92, 400), fig = Math.min(w * .2, 88);
+  const w = Math.min(useWindowDimensions().width, 640) - 40, h = Math.min(w * .82, 400), fig = Math.min(w * .18, 88);
   const spot = (id, k, n, team) => {
     const near = team === 'A', x = n === 1 ? .5 : k ? (near ? .73 : .67) : (near ? .27 : .33), y = near ? .5 : .055, s = near ? fig : fig * .86;
     return <Tap key={team + k} onPress={() => id ? onPress?.(id) : onEmpty?.()} disabled={id ? !onPress : !onEmpty} testID={id ? 'oncourt' : 'empty'} label={id ? `${X.name(id)}, on court` : 'Free place'} outer={{ position: 'absolute', left: w * x - 55, top: h * y, width: 110 }} style={{ alignItems: 'center', opacity: 1 }}>

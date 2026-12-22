@@ -8,7 +8,7 @@ Shared costs are a record only: no money moves in the app. Requests for a nearby
 
 Each group sets its own place, days and times. The Today screen follows the day: who is coming, who has arrived, who plays next and who keeps score, and the time left. Reminders and the alarm are made on each phone, so no push service is needed.
 
-Before a Google Play upload, replace `USE_EXACT_ALARM` in `app.json` with `SCHEDULE_EXACT_ALARM`, because Play limits the first one to alarm and calendar apps.
+On Android the alarm is a small native module, `modules/wake-alarm`. It uses the system alarm clock, plays the sound itself until someone stops it, and is set again after a restart. The workflow "Alarm on a virtual phone" proves this on emulators. Before a Google Play upload, check Play's rules for `USE_EXACT_ALARM` and `USE_FULL_SCREEN_INTENT`.
 
 ## Switch on accounts (Supabase)
 
@@ -68,7 +68,8 @@ npx eas-cli@latest submit -p ios
 | `src/screens/Live.js` | Live scoring, who serves next, fixing the serve, winning shots |
 | `src/plan.js` | Playing times and fair turns |
 | `src/money.js`, `src/cup.js` | Shared costs, tournament fixtures |
-| `src/alarm.js` | Evening question, wake-up alarm, 10-minute warning |
+| `src/alarm.js`, `modules/wake-alarm/` | Evening question, wake-up alarm, 10-minute warning |
+| `src/scene.js` | The sky and the court with the players |
 | `src/store.js` | Saved data, sending and receiving scores, suggested matches |
 | `src/cloud.js`, `src/clean.js` | Login, groups, and checks on data from other phones |
 | `supabase/schema.sql` | Database tables and privacy rules |

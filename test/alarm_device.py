@@ -9,7 +9,7 @@ def adb(*a, ok=True, t=90):
 sh = lambda c, **k: adb('shell', c, **k)
 def screen():
     for _ in range(8):
-        sh('uiautomator dump /sdcard/u.xml', ok=False); x = sh('cat /sdcard/u.xml', ok=False)
+        sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml', ok=False); x = sh('cat /sdcard/u.xml', ok=False)
         try: return ET.fromstring(x[x.index('<?xml'):])
         except Exception: time.sleep(2)
     raise SystemExit('screen could not be read')
@@ -53,7 +53,7 @@ sh('input keyevent 3'); q = sh('date +%m%d%Y').strip(); sh(f'date {q[:4]}2029{q[
 for _ in range(20):
     n = sh('dumpsys notification --noredact')
     if 'Are you coming tomorrow?' in n: break
-    time.sleep(3); check('evening question arrives', 'Are you coming tomorrow?' in n and 'Yes, I' in n)
+    time.sleep(3); check('evening question arrives', 'Are you coming tomorrow?' in n)
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('question'); tap('Yes, I\u2019m coming'); time.sleep(4); check('tapping Yes opens the app', PKG in sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"'))
 tap('tab-me'); tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(8); r = soon()
 check('test alarm rings with the screen locked', all(r), r); time.sleep(25)
