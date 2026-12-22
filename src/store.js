@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ratings } from './rules';
-import { cleanPlan, keyOf } from './plan';
+import { cleanPlan, keyOf, noTime } from './plan';
 import { CUR } from './money';
 import { N_COLORS } from './theme';
 import { cleanAtt, cleanExtra, cleanLive, cleanMatch, cleanPlayer } from './clean';
@@ -32,7 +32,7 @@ export function inRange(ms, r) {
   return ms.filter(m => m.ts >= +d);
 }
 
-const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, wakeAll: true, askOn: true, warm: '' } };
+const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, wakeAll: true, askAt: '20:30', askOn: true, warm: '' } };
 // This month's attendance, and the week before it, is kept on the phone.
 const since = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), -7); };
 const months = ms => { const o = {}; for (const m of ms) (o[dayOf(m.ts).slice(0, 7)] ??= []).push(m); return o; };
@@ -183,7 +183,7 @@ export function StoreProvider({ gid = null, children }) {
       putExtra: (id, x) => change(s => ({ extra: { ...s.extra, [id]: x } })), delExtra: id => change(s => { const { [id]: _, ...extra } = s.extra; return { extra }; }),
       plan: cleanPlan(gid ? group?.settings : S.set.plan), att: d => S.att[d] ?? {},
       mark: (d, i, o) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], [i]: { c: null, h: null, ...s.att[d]?.[i], ...o } } } })),
-      cameMany: (d, ids) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], ...Object.fromEntries(ids.filter(i => !s.att[d]?.[i]?.h).map((i, k) => [i, { c: null, ...s.att[d]?.[i], h: Date.now() - 1000 + k }])) } } })),
+      cameMany: (d, ids) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], ...Object.fromEntries(ids.filter(i => !s.att[d]?.[i]?.h).map(i => [i, { c: null, ...s.att[d]?.[i], h: noTime(d) }])) } } })),
       hereAt: d => Object.fromEntries(Object.entries(S.att[d] ?? {}).filter(([i, x]) => x.h && S.players[i] && !S.players[i].off).map(([i, x]) => [i, x.h])),
       setting: o => change(s => ({ set: { ...s.set, ...o } })),
       putPlayer: (id, p) => change(s => ({ players: { ...s.players, [id]: p } })),

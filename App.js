@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,7 +25,7 @@ import Nearby from './src/screens/Nearby';
 import Warmup from './src/screens/Warmup';
 import AlarmSheet, { Ringing, answersOf } from './src/screens/Alarm';
 import { PlanSheet } from './src/screens/Plan';
-import { onAnswer, reschedule } from './src/alarm';
+import { allowed, onAnswer, reschedule } from './src/alarm';
 import { moment } from './src/plan';
 import Me from './src/screens/Me';
 import Auth from './src/screens/Auth';
@@ -36,15 +36,21 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const TABS = [['home', 'Today', 'home'], ['ranking', 'Ranking', 'rank'], ['history', 'Matches', 'hist'], ['me', 'Me', 'me']];
 const Wait = ({ children }) => <Bg style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: 30 }}><Shuttle size={90} />{children}</Bg>;
 
+const late = { now: null };
 function Shell() {
-  const X = useStore(), c = useCloud(), i = useSafeAreaInsets(), [v, setV] = useState('home'), [plan, setPlan] = useState(false), [bell, setBell] = useState(false), [seen, setSeen] = useState(0), [ed, setEd] = useState(null), [pl, setPl] = useState(null), [link, setLink] = useState(false);
-  const go = to => setV(to === 'play' ? 'home' : to), ref = useRef(X); ref.current = X;
+  const X = useStore(), c = useCloud(), i = useSafeAreaInsets(), [v, setV] = useState('home'), [plan, setPlan] = useState(false), [bell, setBell] = useState(false), [seen, setSeen] = useState(0), [tap, setTap] = useState(0), [ed, setEd] = useState(null), [pl, setPl] = useState(null), [link, setLink] = useState(false);
+  const go = to => setV(to === 'play' ? 'home' : to);
   // Keep this phone's reminders in step with the plan and with who said yes.
   const answers = X.S ? answersOf(X) : {}, m = X.S && X.plan ? moment(X.plan) : null, here = m && X.me && X.S.att[m.day]?.[X.me]?.h ? m.day : null;
-  const want = X.S ? JSON.stringify([X.plan, answers, here, X.S.set.wake, X.S.set.wakeOn, X.S.set.wakeAll, X.S.set.askOn, c.group?.name, today(), seen]) : '';
-  useEffect(() => { if (!want) return; const t = setTimeout(() => reschedule({ gid: X.gid, plan: X.plan, group: c.group?.name, answers, here, wake: X.S.set.wake, wakeOn: X.S.set.wakeOn, wakeAll: X.S.set.wakeAll, askOn: X.S.set.askOn }), 800); return () => clearTimeout(t); }, [want]);
+  const want = X.S ? JSON.stringify([X.plan, answers, here, X.S.set.wake, X.S.set.wakeOn, X.S.set.wakeAll, X.S.set.askOn, X.S.set.askAt, c.group?.name, today(), seen]) : '';
+  useEffect(() => { if (!want) return; const t = setTimeout(() => reschedule({ gid: X.gid, plan: X.plan, group: c.group?.name, answers, here, wake: X.S.set.wake, wakeOn: X.S.set.wakeOn, wakeAll: X.S.set.wakeAll, askOn: X.S.set.askOn, askAt: X.S.set.askAt }), 800); return () => clearTimeout(t); }, [want]);
   useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'active') setSeen(n => n + 1); }); return () => a.remove(); }, []);
-  const loaded = !!X.S; useEffect(() => { if (!loaded) return; return onAnswer((g, day, yes) => { setV('home'); const x = ref.current; if (yes !== null && g === x.gid && x.me) answer(x, day, yes); }); }, [loaded]);
+const loaded = !!X.S, has = !!X.plan;
+  // Without this permission nobody would see the evening question.
+  useEffect(() => { if (loaded && has) allowed(true).then(() => setSeen(n => n + 1)); }, [loaded, has]);
+  // An answer tapped on the notification may belong to another group: open that group first, then save it.
+  useEffect(() => { if (!loaded) return; return onAnswer((gid, day, yes) => { late.now = { gid, day, yes }; if (gid && gid !== X.gid && c.groups?.some(g => g.id === gid)) c.pickGroup(gid); else setTap(n => n + 1); }); }, [loaded]);
+  useEffect(() => { const p = late.now; if (!loaded || !p || p.gid !== X.gid) return; setV('home'); if (p.yes === null) late.now = null; else if (X.me) { late.now = null; answer(X, p.day, p.yes); } }, [loaded, X.me, tap]);
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go('home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
   if (!X.S) return <Wait />;
@@ -52,11 +58,11 @@ function Shell() {
   const linking = X.gid && !X.me && (link || c.link?.gid === X.gid), n = X.gid ? X.waiting() : 0;
   const note = X.net === 'lost' ? 'You are no longer in this group.' : X.net === 'off' ? (n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} will be sent later.` : 'Offline. Showing saved scores.') : '';
   return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style={over ? 'light' : 'dark'} />
-    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup key="s" go={go} /> : view === 'add' ? <Setup key="a" go={go} past /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' || view === 'month' ? <Ranking key={view} who={setPl} go={go} first={view === 'month' ? 'mon' : 'rank'} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
+    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup key="s" go={go} /> : view === 'add' ? <Setup key="a" go={go} past /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : ['ranking', 'month', 'time'].includes(view) ? <Ranking key={view} who={setPl} go={go} first={{ month: 'mon', time: 'time' }[view] ?? 'rank'} openPlan={() => setPlan(true)} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>
-        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0] || (view === 'month' && t[0] === 'ranking')} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] || (view === 'month' && t[0] === 'ranking') ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={13} f={F.bold} c={view === t[0] || (view === 'month' && t[0] === 'ranking') ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
+        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking')} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking') ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={13} f={F.bold} c={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking') ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
       </View></View>}
     <Sheet open={!!ed} onClose={() => setEd(null)}>{ed && <EditMatch key={ed.id} m={ed} close={() => setEd(null)} />}</Sheet>
     <Sheet open={!!pl} onClose={() => setPl(null)}>{pl && <Profile key={pl} id={pl} close={() => setPl(null)} />}</Sheet>

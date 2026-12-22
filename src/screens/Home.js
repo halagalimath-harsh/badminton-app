@@ -8,13 +8,14 @@ import { Avatar, Btn, Card, H, Input, Page, Sheet, T, Tap, st } from '../ui';
 import { addNames, dayOf, inRange, plural, today, uid, useStore } from '../store';
 import { useCloud } from '../cloud';
 import { liveState, table } from '../rules';
-import { addMin, at, attendance, clock, fitTarget, keyOf, moment, nextGame } from '../plan';
+import { addMin, at, attendance, clock, fitTarget, keyOf, moment, nextGame, weekTime } from '../plan';
 import { allowed } from '../alarm';
 import { alarmText, nextAlarm } from './Alarm';
 import MatchCard from '../MatchCard';
 import Score from './Score';
 import { cupState } from '../cup';
 import { NearCard } from './Nearby';
+import { Bar, useDays } from './Time';
 
 const dayName = d => { const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return d === keyOf(n) ? 'Today' : d === keyOf(t) ? 'Tomorrow' : at(d, '12:00').toLocaleDateString('en-IN', { weekday: 'long' }); };
 const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
@@ -43,6 +44,11 @@ function Week({ X, now, go }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{days.map(d => <View key={d.id} style={{ alignItems: 'center', gap: 4 }}><View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: d.s === 'yes' ? '#0b8a68' : d.s === 'no' ? '#ffe0da' : C.soft, borderWidth: d.t ? 2.5 : 0, borderColor: C.sun }}>{d.s === 'yes' ? <Icon n="check" size={18} color="#fff" w={3.4} /> : d.s === 'no' ? <Icon n="close" size={16} color="#b92a1a" w={3} /> : null}</View><T s={13} f={F.bold} c={d.t ? C.ink : C.mut}>{d.l}</T></View>)}</View></Tap>;
 }
 
+function TimeCard({ X, go }) {
+  const days = useDays(X), W = weekTime(days.map(d => d.x)), last = [...days].reverse().find(d => d.x)?.x;
+  return W.n ? <Tap onPress={() => go('time')} scale={.98} testID="timecard" style={[st.lift, { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 26, padding: 16, gap: 12 }]}><View style={[st.row, { gap: 12 }]}><View style={{ flex: 1 }}><T s={22} f={F.head}>Court time</T><T s={14} c={C.mut}>This week, first game</T></View><View style={{ alignItems: 'flex-end' }}><T s={30} f={F.num} c={W.avg > 5 ? '#b92a1a' : '#08694d'}>{W.avg ? `${W.avg} min late` : 'On time'}</T><T s={14} f={F.bold} c={C.mut}>on average</T></View></View><Bar x={last} /></Tap> : null;
+}
+
 export default function Home({ go, edit, who, openPlan, openAlarm }) {
   const X = useStore(), { S, name, team, plan } = X, [now, setNow] = useState(new Date()), [force, setForce] = useState(''), [pick, setPick] = useState(null), [guest, setGuest] = useState(false), [gn, setGn] = useState(''), [over, setOver] = useState(null);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
@@ -52,8 +58,8 @@ export default function Home({ go, edit, who, openPlan, openAlarm }) {
   const yes = X.active.filter(p => att[p.id]?.c === true).map(p => p.id), no = members.filter(p => att[p]?.c === false), open = members.filter(p => (att[p]?.c ?? null) === null), mine = X.me ? att[X.me] : null;
   const next = play && !L ? nextGame({ here, games, r: X.R.r, rot: plan?.rot }) : null, target = fitTarget(plan?.target ?? S.set.target, left);
   const arrive = p => { const on = !!here[p]; X.mark(day, p, { h: on ? null : Date.now() }); if (on) X.toast(`${p === X.me ? 'You are' : name(p) + ' is'} not marked as present`, () => X.mark(day, p, { h: here[p] })); };
-  const live = () => { X.setLive({ id: uid(), start: Date.now(), a: next.a, b: next.b, target, best: 1, first: 'A', games: [''] }); go('live'); };
-  const saved = (a, b) => { const g = over; X.cameMany(day, [...g.a, ...g.b]); X.putMatch({ id: g.id ?? uid(), ts: Date.now(), a: g.a, b: g.b, target: g.target, ...(g.cup ? { cup: g.cup, fx: g.fx } : {}), games: [{ a, b }] }); if (g.id) X.setLive(null); setOver(null); X.toast('Score saved'); if (g.cup) go('cup'); };
+  const begin = watch => { const late = plan && !extraDay && !games.length ? Math.round((Date.now() - at(day, plan.start)) / 6e4) : 0; X.setLive({ id: uid(), start: Date.now(), a: next.a, b: next.b, target, best: 1, first: 'A', games: [''] }); setNow(new Date()); if (watch) return go('live'); X.toast(late > 0 ? `Started ${late} min late` : 'Game started. Have fun!'); };
+  const saved = (a, b) => { const g = over; X.cameMany(day, [...g.a, ...g.b]); X.putMatch({ id: g.id ?? uid(), ts: Date.now(), ...(g.id && g.start ? { st: g.start } : {}), a: g.a, b: g.b, target: g.target, ...(g.cup ? { cup: g.cup, fx: g.fx } : {}), games: [{ a, b }] }); if (g.id) X.setLive(null); setOver(null); X.toast('Score saved'); if (g.cup) go('cup'); };
   const change = () => { X.setting({ dbl: next ? next.a.length === 2 : true, target, best: 1, sel: next ? [...next.a, ...next.b] : hereIds.slice(0, 4) }); go('setup'); };
   const remind = () => Share.share({ message: `Badminton ${dayName(day).toLowerCase()} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}.\nComing: ${yes.length ? yes.map(name).join(', ') : 'nobody yet'}${open.length ? `\nPlease answer: ${open.map(name).join(', ')}` : ''}` }).catch(() => X.toast('Sharing is not available here.'));
   const cupOn = X.cups.find(c => !c.off && now - c.ts < 3 * 864e5 && cupState(c, S.matches).winner === null), short = play ? hereIds.length + yes.filter(p => !here[p]).length : yes.length;
@@ -73,13 +79,13 @@ export default function Home({ go, edit, who, openPlan, openAlarm }) {
       <Outside X={X} title="Not answered yet" ids={open} onPress={setPick} id="face" /><Outside X={X} title="Not coming" ids={no} onPress={setPick} id="face" mark="close" />
       <Btn icon="plus" title="Play now, or add a score" onPress={() => setForce(today())} testID="playnow" /></>;
   } else {
-    const before = !extraDay && real.wait > 0, on = L && liveState(L).g, counting = L && L.games.join('') !== '', out = members.filter(p => !here[p] && !(L && [...L.a, ...L.b].includes(p))), sit = L ? hereIds.filter(p => ![...L.a, ...L.b].includes(p)) : next ? next.wait : [];
+    const before = !extraDay && real.wait > 0, lost = plan && !extraDay && !before && !games.length && !L ? Math.floor((now - at(day, plan.start)) / 6e4) : 0, on = L && liveState(L).g, counting = L && L.games.join('') !== '', out = members.filter(p => !here[p] && !(L && [...L.a, ...L.b].includes(p))), sit = L ? hereIds.filter(p => ![...L.a, ...L.b].includes(p)) : next ? next.wait : [];
     head = <Hero {...hero} big={left === null ? 'Let’s play!' : before ? `Starts in ${dur(real.wait)}` : `${dur(left)} left`} sub={plan && !extraDay ? `${clock(plan.start)} to ${clock(plan.end)}${plan.place ? ', ' + plan.place : ''}` : ''}>{X.me && !here[X.me] && <Btn kind="white" title="I’m at the court" icon="check" onPress={() => arrive(X.me)} testID="imhere" />}</Hero>;
     const a = L ? L.a : next ? next.a : [hereIds[0] ?? null, null], b = L ? L.b : next ? next.b : [null, null], pair = next && next.a.length === 1 && !L;
-    body = <><View style={{ gap: 12 }}><H right={!L && next && <Tap onPress={change} testID="change" style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>Change</T></Tap>}>{L ? 'Playing now' : next ? `Game ${games.length + 1}, to ${target}` : 'Who has come?'}</H><View />
+    body = <>{lost > 0 && <Card bg="#ffe4df" style={[st.row, { gap: 14 }]}><T s={46} f={F.num} c="#b92a1a" testID="lostnow">{lost}</T><View style={{ flex: 1 }}><T s={18} f={F.head} c="#8a1f12">{lost === 1 ? 'minute' : 'minutes'} of court time gone</T><T s={15}>{hereIds.length < 4 ? `Waiting for ${plural(4 - hereIds.length, 'more player')}.` : 'Everyone needed is here. Tap Start game.'}</T></View></Card>}<View style={{ gap: 12 }}><H right={!L && next && <Tap onPress={change} testID="change" style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>Change</T></Tap>}>{L ? `Playing now, ${Math.max(0, Math.floor((now - L.start) / 6e4))} min` : next ? `Game ${games.length + 1}, to ${target}` : 'Who has come?'}</H><View />
         <Court X={X} a={a} b={b} bench={sit} score={counting ? { A: on.A, B: on.B } : null} onPress={L ? undefined : arrive} onEmpty={next ? undefined : () => X.toast('Tap a name below when that person arrives.')} />
         {L ? <><Btn kind="go" title="Enter the final score" onPress={() => L.best === 3 ? go('live') : setOver(L)} testID="over" /><Btn title={counting ? 'Open live score' : 'Count points live'} onPress={() => go('live')} testID="resume" /></>
-          : next ? <><Btn kind="go" title="Game finished? Enter the score" onPress={() => setOver({ a: next.a, b: next.b, target })} testID="enter" />{two(<Btn outer={{ flex: 1 }} title="Count live" onPress={live} testID="start" />, <Btn outer={{ flex: 1 }} icon="plus" title="Other score" onPress={() => go('add')} testID="other" />)}{pair && <T s={15} c={C.mut} a="center">Singles until four players arrive.</T>}</> : null}</View>
+          : next ? <><Btn kind="go" title="Start game" onPress={() => begin(false)} testID="start" style={{ minHeight: 64 }} />{two(<Btn outer={{ flex: 1 }} title="Already played: enter score" onPress={() => setOver({ a: next.a, b: next.b, target })} testID="enter" />, <Btn outer={{ flex: 1 }} title="Add another score" onPress={() => go('add')} testID="other" />)}{pair && <T s={15} c={C.mut} a="center">Singles until four players arrive.</T>}</> : null}</View>
       <Outside X={X} title={out.length ? 'Not come yet. Tap a name when they arrive' : 'Everyone has come'} ids={out} onPress={arrive} id="face" extra={<Tap onPress={() => setGuest(true)} testID="guest" label="Add a guest" style={[st.row, { gap: 6, borderRadius: 28, paddingHorizontal: 16, minHeight: 50, borderWidth: 2, borderStyle: 'dashed', borderColor: C.coral }]}><Icon n="plus" size={18} color={C.coral} w={3} /><T s={16} f={F.bold} c={C.coral}>Guest</T></Tap>} />
       {!L && !games.length && S.set.warm !== new Date().toDateString() && <Btn title="5-minute warm-up" icon="run" onPress={() => go('warmup')} testID="warm" />}
       {extraDay && !L && real.phase === 'ask' && <Btn title="Finish playing" onPress={() => setForce('')} testID="finish" />}</>;
@@ -90,6 +96,7 @@ export default function Home({ go, edit, who, openPlan, openAlarm }) {
     {body}
     {play && !L && !cupOn && now.getDay() === 0 && X.active.length > 3 && <Btn icon="star" title="Start a tournament" onPress={() => go('cup')} testID="suncup" />}
     {!few && <Week X={X} now={now} go={go} />}
+    {!few && plan && <TimeCard X={X} go={go} />}
     {done.length > 0 && <View style={{ gap: 12 }}><H right={<Tap onPress={() => go('history')} style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>All matches</T></Tap>}>Today’s result</H><View />
       {top && <Tap onPress={() => who(top.id)} scale={.98} testID="top"><Card bg={C.ink} style={[st.row, { gap: 14 }]}><View style={{ alignItems: 'center' }}><Crown size={28} /><Avatar p={S.players[top.id]} size={52} ring={C.sun} /></View><View style={{ flex: 1 }}><T s={15} f={F.bold} c={C.sun}>Top performer</T><T s={32} f={F.num} c="#fff" numberOfLines={1} adjustsFontSizeToFit>{name(top.id)}</T></View><T s={18} f={F.bold} c="#fff">{top.w} of {top.n} won</T></Card></Tap>}
       {done.slice(-2).reverse().map(m => <MatchCard key={m.id} m={m} onPress={() => edit(m)} />)}</View>}

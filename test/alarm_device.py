@@ -31,6 +31,10 @@ def ringing():
     note = any(PKG in l and ('|7001|' in l or '|7004|' in l) for l in sh('cmd notification list', ok=False).splitlines())
     loud = any('USAGE_ALARM' in l and 'state:started' in l for l in a.splitlines())
     return note, loud
+def soon(want=True, t=45):
+    end = time.time() + t; r = ringing()
+    while (not all(r) if want else any(r)) and time.time() < end: time.sleep(2); r = ringing()
+    return r
 def check(name, good, more=''):
     print(('PASS ' if good else 'FAIL ') + name, more, flush=True)
     if not good: shot('fail'); print([l.strip()[:200] for l in sh('dumpsys audio').splitlines() if 'piid' in l][-12:]); print('\n'.join(l for l in sh('logcat -d -t 3000').splitlines() if any(k in l for k in ('WakeAlarm', 'RingService', 'wakealarm', 'AndroidRuntime', 'ForegroundService')))[-5000:]); raise SystemExit(1)
@@ -45,24 +49,31 @@ start = f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'
 sh(start); tap('tab-me'); tap('toplan'); tap('saveplan'); time.sleep(4)
 a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
 
-tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(15)
-check('test alarm rings with the screen locked', all(ringing()), ringing()); time.sleep(25)
+sh('input keyevent 3'); q = sh('date +%m%d%Y').strip(); sh(f'date {q[:4]}2029{q[4:]}.40'); time.sleep(30)
+for _ in range(20):
+    n = sh('dumpsys notification --noredact')
+    if 'Are you coming tomorrow?' in n: break
+    time.sleep(3); check('evening question arrives', 'Are you coming tomorrow?' in n and 'Yes, I' in n)
+sh('cmd statusbar expand-notifications'); time.sleep(2); shot('question'); tap('Yes, I\u2019m coming'); time.sleep(4); check('tapping Yes opens the app', PKG in sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"'))
+tap('tab-me'); tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(8); r = soon()
+check('test alarm rings with the screen locked', all(r), r); time.sleep(25)
 check('it keeps ringing until stopped', all(ringing()), ringing()); sh('input keyevent 224'); time.sleep(2); shot('locked')
 sh('wm dismiss-keyguard'); time.sleep(3); shot('app')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('ring')
 stop = next((k for k in ('Stop', 'STOP') if any(n.get('text') == k or n.get('content-desc') == k for n in screen().iter('node'))), 'Stop'); tap(stop); time.sleep(2)
-check('Stop silences it', not any(ringing()), ringing()); sh('cmd statusbar collapse')
+r = soon(False, 10); check('Stop silences it', not any(r), r); sh('cmd statusbar collapse')
 
 adb('reboot'); adb('wait-for-device', t=300)
 for _ in range(90):
     if sh('getprop sys.boot_completed', ok=False).strip() == '1': break
     time.sleep(2)
 time.sleep(35); adb('root', ok=False); time.sleep(3); adb('wait-for-device'); sh('wm dismiss-keyguard', ok=False)
+sh('cmd alarm set-timezone Asia/Kolkata', ok=False); sh('setprop persist.sys.timezone Asia/Kolkata', ok=False); time.sleep(4)
 a = alarms(); check('alarm is still set after a restart', any('06:00:00' in x for x in a), a[:4])
 
 day = min(x for x in a if '06:00:00' in x).split()[0].split('-'); y, m, d = day if len(day) == 3 else ('2026', *day)
-sh('settings put global auto_time 0'); sh(f'date {m}{d}0559{y}.40'); sh('input keyevent 223'); time.sleep(40)
-check('real morning alarm rings at 6:00, app closed, phone restarted', all(ringing()), sh('date').strip())
+sh('settings put global auto_time 0'); sh(f'date {m}{d}0559{y}.40'); sh('input keyevent 223'); time.sleep(20); r = soon(t=60)
+check('real morning alarm rings at 6:00, app closed, phone restarted', all(r), sh('date').strip())
 sh('input keyevent 224'); sh('wm dismiss-keyguard'); time.sleep(4); sh(start); time.sleep(4); shot('stop-screen'); tap('ringlater'); time.sleep(2)
-check('5 more minutes silences it', not any(ringing()), ringing()); check('and rings again later', any('06:0' in x and '06:00:00' not in x for x in alarms()), alarms()[:3])
+r = soon(False, 10); check('5 more minutes silences it', not any(r), r); check('and rings again later', any('06:0' in x and '06:00:00' not in x for x in alarms()), alarms()[:3])
 print('ALL PASSED')

@@ -4,7 +4,7 @@ const okIds = a => Array.isArray(a) && a.length > 0 && a.length < 3 && a.every(i
 export const cleanPlayer = p => typeof p?.name === 'string' && p.name.trim() ? { name: p.name.trim().slice(0, 18), c: Math.abs(parseInt(p.c, 10)) || 0, off: !!p.off, ...(p.g ? { g: true } : {}), ...(typeof p.u === 'string' ? { u: p.u } : {}) } : null;
 export function cleanMatch(m) {
   if (typeof m?.id !== 'string' || !Number.isFinite(m.ts) || !okIds(m.a) || !okIds(m.b) || !Array.isArray(m.games) || !m.games.length || m.games.length > 3 || !m.games.every(g => okScore(g?.a) && okScore(g?.b) && g.a !== g.b)) return null;
-  return { id: m.id, ts: m.ts, a: m.a, b: m.b, target: m.target, ...(typeof m.cup === 'string' && typeof m.fx === 'string' ? { cup: m.cup, fx: m.fx } : {}), games: m.games.map(g => /^[AB]+$/.test(g.log || '') ? { a: g.a, b: g.b, log: g.log, ...(/^[12e-]+$/.test(g.sh || '') && g.sh.length === g.log.length ? { sh: g.sh } : {}) } : { a: g.a, b: g.b }) };
+  return { id: m.id, ts: m.ts, ...(Number.isFinite(m.st) && m.st < m.ts ? { st: m.st } : {}), a: m.a, b: m.b, target: m.target, ...(typeof m.cup === 'string' && typeof m.fx === 'string' ? { cup: m.cup, fx: m.fx } : {}), games: m.games.map(g => /^[AB]+$/.test(g.log || '') ? { a: g.a, b: g.b, log: g.log, ...(/^[12e-]+$/.test(g.sh || '') && g.sh.length === g.log.length ? { sh: g.sh } : {}) } : { a: g.a, b: g.b }) };
 }
 export const cleanAtt = r => ({ c: typeof r?.coming === 'boolean' ? r.coming : null, h: r?.here_at && +new Date(r.here_at) || null });
 export function cleanLive(L) {

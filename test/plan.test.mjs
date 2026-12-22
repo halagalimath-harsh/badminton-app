@@ -25,3 +25,11 @@ test('attendance: played, missed, and days nobody played', () => {
   assert.equal(x.dates[0].s, 'play'); assert.equal(x.dates[6].s, 'next');
 });
 test('today is not missed before the time is over', () => { const m = [{ ts: +D(5, 7, 0), a: ['a'], b: ['b'], games: [] }, { ts: +D(6, 6, 40), a: ['a'], b: ['c'], games: [] }]; const at = h => P.attendance({ matches: m, att: {}, plan, key: '2026-12', now: D(6, h, 50), ids: ['b'] }).by.b.missed.length; assert.equal(at(6), 0); assert.equal(at(8), 1); });
+test('time report: late start, gaps and who we waited for', () => {
+  const t = (h, m) => +D(23, h, m), g = (a, b) => ({ st: a && t(...a), ts: t(...b), a: ['a'], b: ['b'], games: [] }), day = '2026-12-23';
+  const x = P.dayTime({ plan, day, matches: [g([6, 44], [6, 54]), g([6, 56], [7, 6]), g([7, 6], [7, 36])], att: { a: { h: t(6, 25) }, b: { h: t(6, 31) }, c: { h: t(6, 33) }, d: { h: t(6, 41) }, z: { h: P.noTime(day) } } });
+  assert.deepEqual([x.late, x.gap, x.play, x.games, x.four, x.people, x.slow, x.come.length], [14, 2, 44, 3, 11, 11, 3, 4]); assert.ok(x.bars.every(([p, q]) => p >= 0 && q <= 1 && q > p));
+  const no = P.dayTime({ plan, day, matches: [g(null, [6, 54]), g([6, 58], [7, 6])] }); assert.equal(no.late, null); assert.equal(no.gap, 4); assert.equal(P.dayTime({ plan, day, matches: [] }), null);
+  assert.equal(P.dayTime({ plan, day, matches: [g([6, 20], [6, 40])] }).late, 0);
+  const w = P.weekTime([x, no, null]); assert.deepEqual([w.n, w.late, w.avg, w.people], [1, 14, 14, 11]); assert.deepEqual(w.who.find(p => p.id === 'd'), { id: 'd', n: 1, m: 11, late: 1, avg: 11 });
+});

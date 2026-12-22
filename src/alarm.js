@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as N from 'expo-notifications';
 import Wake from '../modules/wake-alarm';
-import { at, clock, nextDays, span } from './plan';
+import { at, clock, keyOf, nextDays, span } from './plan';
 
 // Reminders and the alarm live on each phone, so they work without internet or a server.
 // Android rings through modules/wake-alarm until someone stops it. iPhone uses a loud notification.
@@ -22,14 +22,14 @@ export function alarmTimes({ plan, answers = {}, wake, wakeOn, wakeAll = true },
 let job = Promise.resolve();
 export function reschedule(o) {
   if (!on) return;
-  const { gid, plan, group, answers, here, askOn } = o, title = 'Time for badminton', body = plan ? `${group ? group + ' starts' : 'Starts'} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}` : '', rings = alarmTimes(o);
+  const { gid, plan, group, answers, here, askOn, askAt = '20:30' } = o, title = 'Time for badminton', body = plan ? `${group ? group + ' starts' : 'Starts'} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}` : '', rings = alarmTimes(o);
   // The alarm does not depend on anything below, so nothing there can stop it.
   try { Wake?.setAlarms(JSON.stringify(rings.map(r => ({ at: r.at, title, body })))); } catch {}
   job = job.then(async () => {
     await N.cancelAllScheduledNotificationsAsync(); if (!plan || !(await allowed(false))) return; await prepare();
     const now = Date.now(), put = (date, t, b, more = {}, sound = true) => +date > now + 3000 && N.scheduleNotificationAsync({ content: { title: t, body: b, sound, ...more }, trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: new Date(date), channelId: 'info' } });
     if (!Wake) for (const r of rings) await put(r.at, title, body, { data: { gid, day: r.day }, interruptionLevel: 'timeSensitive' }, 'wake.wav');
-    if (askOn) for (const d of nextDays(plan, new Date(), 14)) { const t = at(d, plan.start), eve = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1, 20, 30); if (answers[d] === undefined) await put(+eve < +t - 3 * 36e5 ? eve : +t - 3 * 36e5, 'Badminton at ' + clock(plan.start), 'Are you coming?', { categoryIdentifier: 'ask', data: { gid, day: d } }); }
+    if (askOn) for (const d of nextDays(plan, new Date(), 14)) { const t = at(d, plan.start), y = keyOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1)), eve = +at(y, askAt), q = { categoryIdentifier: 'ask', data: { gid, day: d } }; if (answers[d] !== undefined) continue; const w = eve < +t - 3 * 36e5 ? eve : +t - 3 * 36e5; await put(w, `Are you coming ${w === eve ? 'tomorrow' : 'today'}?`, `Badminton at ${clock(plan.start)}. Tap Yes or No.`, q); if (w === eve && eve + 36e5 < +t - 5 * 36e5) await put(eve + 36e5, 'Your group is waiting for your answer', `Are you coming tomorrow at ${clock(plan.start)}?`, q); }
     if (here && span(plan) > 20) await put(+at(here, plan.start) + (span(plan) - 10) * 6e4, '10 minutes left', 'Time for one last short game.');
   }).catch(() => {});
 }
@@ -40,7 +40,7 @@ export const stopRing = later => { try { later ? Wake?.later() : Wake?.stop(); }
 export const openSettings = k => { try { Wake?.openSettings(k); } catch {} };
 export function onAnswer(f) {
   if (!on) return () => {};
-  const go = r => { const d = r?.notification?.request?.content?.data; if (d?.day) f(d.gid ?? null, d.day, r.actionIdentifier === 'yes' ? true : r.actionIdentifier === 'no' ? false : null); };
+  const go = r => { try { N.dismissAllNotificationsAsync(); } catch {} const d = r?.notification?.request?.content?.data; if (d?.day) f(d.gid ?? null, d.day, r.actionIdentifier === 'yes' ? true : r.actionIdentifier === 'no' ? false : null); };
   try { const l = N.getLastNotificationResponse?.(); if (l) { go(l); N.clearLastNotificationResponse?.(); } } catch {}
   const s = N.addNotificationResponseReceivedListener(r => { go(r); try { N.clearLastNotificationResponse?.(); } catch {} }); return () => s.remove();
 }

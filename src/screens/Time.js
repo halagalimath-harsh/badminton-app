@@ -1,0 +1,40 @@
+import React, { useEffect, useState } from 'react';
+import { Share, View } from 'react-native';
+import { C, F } from '../theme';
+import { Icon } from '../art';
+import { Avatar, Btn, Card, H, Sheet, T, Tap, st } from '../ui';
+import { dayOf, plural, today, useStore } from '../store';
+import { sb } from '../cloud';
+import { addMin, at, clock, dayTime, keyOf, span, weekTime } from '../plan';
+import { Step } from './Plan';
+
+const RED = '#e8402d', GREEN = '#0b8a68', hm = t => { const d = new Date(t); return clock(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+export const min = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${n % 60 ? n % 60 + ' min' : ''}`.trim();
+export function useDays(X, back = 0, n = 7) {
+  const [far, setFar] = useState({}), now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 + back * 7), days = [...Array(n)].map((_, i) => keyOf(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i)));
+  useEffect(() => { let on = true; setFar({}); if (back < 0 && X.gid && sb) sb.from('attendance').select('day,player_id,here_at').eq('group_id', X.gid).not('here_at', 'is', null).gte('day', days[0]).lte('day', days[n - 1]).limit(1000).then(({ data }) => { if (!on || !data) return; const o = {}; for (const r of data) (o[r.day] ??= {})[r.player_id] = { h: +new Date(r.here_at) }; setFar(o); }, () => {}); return () => { on = false; }; }, [back]);
+  const skip = i => !X.S.players[i] || !!X.S.players[i].g;
+  return days.map(d => ({ d, x: dayTime({ plan: X.plan, day: d, matches: X.S.matches, att: { ...far[d], ...X.S.att[d] }, live: d === today() ? X.S.live : null, skip }) }));
+}
+// The booked time as a bar: red before the first game, green while playing, pale in between.
+export const Bar = ({ x, h = 26 }) => <View style={{ height: h, borderRadius: 9, overflow: 'hidden', backgroundColor: '#ffe3b3' }}>{x.known && x.late > 0 && <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, 100 * x.late * 6e4 / (x.e - x.s))}%`, backgroundColor: RED }} />}{x.bars.map(([a, b], i) => <View key={i} style={{ position: 'absolute', left: `${a * 100}%`, width: `${Math.max(1, (b - a) * 100)}%`, top: 0, bottom: 0, backgroundColor: GREEN, borderRightWidth: 1.5, borderColor: '#fff' }} />)}</View>;
+
+export default function Time({ openPlan }) {
+  const X = useStore(), { S, name, plan } = X, [back, setBack] = useState(0), [see, setSee] = useState(null), [fix, setFix] = useState(null), days = useDays(X, back), W = weekTime(days.map(d => d.x)), dn = d => at(d, '12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
+  if (!plan) return <Card bg={C.sunL} style={{ gap: 12 }}><T s={22} f={F.head}>When is your court booked?</T><T>Set the time, and the app shows how many minutes you lose each day.</T><Btn kind="go" title="Set time" onPress={openPlan} /></Card>;
+  const lost = W.late + W.gap, x = see && days.find(d => d.d === see)?.x, title = back === 0 ? 'This week' : back === -1 ? 'Last week' : `${dn(days[0].d)} to ${dn(days[6].d)}`;
+  const share = () => Share.share({ message: [`*Court time, ${title.toLowerCase()}*`, `We lost ${min(lost)} on ${plural(W.n, 'day')}.`, `Before the first game: ${min(W.late)}`, `Between games: ${min(W.gap)}`, `Played: ${min(W.play)}`, '', ...days.filter(d => d.x).map(d => `${dn(d.d)}: ${d.x.known ? d.x.late ? `started ${d.x.late} min late` : 'started on time' : 'start not recorded'}`)].join('\n') }).catch(() => X.toast('Sharing is not available here.'));
+  const arrow = (d, off) => <Tap disabled={off} onPress={() => setBack(back + d)} testID={d < 0 ? 'wprev' : 'wnext7'} label={d < 0 ? 'Week before' : 'Week after'} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n={d < 0 ? 'back' : 'right'} size={20} /></Tap>;
+  const setStart = () => { const m = S.matches.filter(q => dayOf(q.ts) === see).sort((a, b) => a.ts - b.ts)[0]; if (m && fix < m.ts) { X.putMatch({ ...m, st: fix }); X.toast('Start time saved'); } else X.toast('The start must be before the first score.'); setFix(null); };
+  return <View style={{ gap: 22 }}><View style={[st.row, { justifyContent: 'space-between' }]}>{arrow(-1)}<T s={26} f={F.head}>{title}</T>{arrow(1, back === 0)}</View>
+    {!W.n ? <Card bg={C.sunL}><T s={22} f={F.head}>No start times yet</T><T>Tap “Start game” when your first game begins. The app compares it with {clock(plan.start)}, your booked time.</T></Card> : <>
+      <Card bg={lost > 5 * W.n ? '#ffe4df' : '#dff7ec'} style={{ gap: 2 }}><T f={F.bold} c={lost > 5 * W.n ? '#a82416' : '#08694d'}>Court time lost</T><T s={54} f={F.num} testID="lost">{min(lost)}</T><T s={16} f={F.bold}>{W.late >= W.gap ? `Most of it before the first game: ${min(W.late)}.` : `Most of it between games: ${min(W.gap)}.`}</T>{W.people !== null && W.late > 0 && <T s={15}>{min(W.people)} waiting for the fourth player, {min(W.late - W.people)} getting ready.</T>}</Card>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{[[W.avg, 'min late to start, on average', RED], [Math.round(W.gap / W.n), 'min between games, a day', '#935000'], [Math.round(W.play / W.n), 'min of play a day', GREEN]].map(([v, l, c]) => <Card key={l} style={{ flex: 1, padding: 12 }}><T s={36} f={F.num} c={c}>{v}</T><T s={13} f={F.bold}>{l}</T></Card>)}</View></>}
+    <View style={{ gap: 10 }}><H>Day by day</H><View />{days.map(({ d, x: q }) => <Tap key={d} disabled={!q} onPress={() => setSee(d)} testID="tday" scale={.98} style={{ opacity: 1, gap: 5 }}><View style={[st.row, { justifyContent: 'space-between' }]}><T s={15} f={F.bold} c={q ? C.ink : C.mut}>{dn(d)}</T><T s={15} f={F.bold} c={!q ? C.mut : !q.known ? C.coral : q.late > 5 ? '#b92a1a' : '#08694d'}>{!q ? 'No play' : !q.known ? 'Add the start time' : q.late ? `${q.late} min late` : 'On time'}</T></View>{q ? <Bar x={q} /> : <View style={{ height: 8, borderRadius: 4, backgroundColor: C.soft }} />}</Tap>)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' }}>{[[RED, 'Late start'], [GREEN, 'Playing'], ['#ffe3b3', 'Not used']].map(([c, l]) => <View key={l} style={[st.row, { gap: 6 }]}><View style={{ width: 14, height: 14, borderRadius: 5, backgroundColor: c }} /><T s={14}>{l}</T></View>)}</View></View>
+    {W.who.length > 0 && <View style={{ gap: 10 }}><H>When players arrive</H><View />{W.who.map(p => <View key={p.id} testID="arr" style={[st.row, { gap: 12 }]}><Avatar p={S.players[p.id]} size={40} /><View style={{ flex: 1 }}><T f={F.bold}>{name(p.id)}</T><T s={14} c={C.mut}>{plural(p.n, 'day')}</T></View><T f={F.bold} c={p.avg > 5 ? '#b92a1a' : '#08694d'}>{p.avg <= 2 ? 'On time' : `${p.avg} min late`}</T></View>)}<T s={14} c={C.mut}>From the time each person was marked at the court, so mark people as they arrive.</T></View>}
+    {W.n > 0 && <Btn kind="go" icon="share" title="Share this week" onPress={share} />}
+    <Sheet open={!!x} onClose={() => { setSee(null); setFix(null); }}>{x && <><View><T s={28} f={F.head}>{dn(see)}</T><T c={C.mut}>Booked {clock(plan.start)} to {clock(plan.end)}</T></View><Bar x={x} h={34} />
+      <View style={{ gap: 10 }}>{[['Booked time begins', clock(plan.start)], x.come[3] && [`Fourth player came (${name(x.come[3].id)})`, hm(x.come[3].t)], ['First game started', x.known ? hm(x.first) : 'Not recorded'], ['Lost before the first game', x.known ? min(x.late) : '–'], ['Lost between games', min(x.gap)], ['Playing', min(x.play)]].filter(Boolean).map(([l, v]) => <View key={l} style={[st.row, { justifyContent: 'space-between', gap: 10 }]}><T style={{ flex: 1 }}>{l}</T><T f={F.bold}>{v}</T></View>)}</View>
+      {fix ? <><Step id="fs" label="First game started" value={hm(fix)} onMinus={() => setFix(fix - 6e4)} onPlus={() => setFix(fix + 6e4)} /><Btn kind="go" title="Save the start time" onPress={setStart} testID="savestart" /></> : <Btn title={x.known ? 'Correct the start time' : 'Add the start time'} onPress={() => setFix(x.first ?? +at(see, plan.start) + 5 * 6e4)} testID="fixstart" />}</>}</Sheet></View>;
+}

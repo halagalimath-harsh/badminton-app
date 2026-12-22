@@ -61,3 +61,25 @@ export function attendance({ matches, att, plan, key, now = new Date(), ids }) {
   const by = {}; for (const i of ids) { const c = dates.filter(x => came[x.d]?.has(i)).map(x => x.d), m = dates.filter(x => x.s === 'play' && !came[x.d].has(i) && x.d >= (first[i] ?? start) && (x.d < tod || dates.find(q => q.d === tod && plan && now >= +at(tod, plan.start) + span(plan) * 6e4))).map(x => x.d); by[i] = { came: c, missed: m }; }
   return { dates, by, came, played: dates.filter(x => x.s === 'play').length, none: dates.filter(x => x.s === 'none').length };
 }
+
+// How the booked time of one day was used. Minutes. "late" is null when nobody pressed Start.
+const tod0 = t => { const d = new Date(t); return !d.getHours() && !d.getMinutes() && !d.getSeconds(); }; // marked present, time not known
+export const noTime = day => +at(day, '00:00');
+export function dayTime({ plan, day, matches, att = {}, live = null, now = new Date(), skip = () => false }) {
+  if (!plan) return null;
+  const s = +at(day, plan.start), e = s + span(plan) * 6e4, M = x => Math.round(x / 6e4), inside = t => t > s - 36e5 && t < e + 72e5;
+  const ms = matches.filter(m => inside(m.ts)).sort((a, b) => a.ts - b.ts); if (!ms.length && !live) return null;
+  const all = ms.map(m => ({ st: m.st && m.ts - m.st < 54e5 && m.ts > m.st ? m.st : null, en: m.ts })); if (live && inside(live.start)) all.push({ st: live.start, en: null });
+  const first = all.length ? all[0].st : null, late = first === null ? null : Math.max(0, M(first - s));
+  let gap = 0, play = 0; const bars = [];
+  all.forEach((g, i) => { const en = Math.min(g.en ?? +now, e), st = g.st === null ? null : Math.max(g.st, s); if (st !== null && en > st) { play += en - st; bars.push([(st - s) / (e - s), (en - s) / (e - s)]); } const p = all[i - 1]; if (p && p.en && g.st && g.st > p.en && p.en < e) gap += Math.min(g.st, e) - p.en; });
+  const come = Object.entries(att).filter(([i, a]) => a?.h && !tod0(a.h) && inside(a.h) && !skip(i)).map(([id, a]) => ({ id, t: a.h, late: Math.max(0, M(a.h - s)) })).sort((x, y) => x.t - y.t);
+  // The fourth arrival is when doubles becomes possible.
+  const four = come.length >= 4 ? come[3].late : null, people = late === null || four === null ? null : Math.min(late, four);
+  return { day, s, e, first, late, gap: M(gap), play: M(play), games: all.length, bars, come, four, people, slow: people === null ? null : late - people, known: first !== null };
+}
+export function weekTime(days) {
+  const k = days.filter(d => d && d.known), sum = f => k.reduce((n, d) => n + (d[f] || 0), 0), who = {};
+  for (const d of days) if (d) for (const c of d.come) { const w = who[c.id] ??= { id: c.id, n: 0, m: 0, late: 0 }; w.n++; w.m += c.late; if (c.late > 2) w.late++; }
+  return { n: k.length, late: sum('late'), gap: sum('gap'), play: sum('play'), avg: k.length ? Math.round(sum('late') / k.length) : null, people: k.some(d => d.people !== null) ? sum('people') : null, who: Object.values(who).map(w => ({ ...w, avg: Math.round(w.m / w.n) })).sort((a, b) => a.avg - b.avg || b.n - a.n) };
+}

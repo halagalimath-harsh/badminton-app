@@ -88,12 +88,12 @@ export default function Live({ go }) {
   const setServe = f => { const k = L.games.length - 1, n = L.games[k].length; up({ fix: [...(L.fix || []).filter(x => x.g !== k || x.n !== n), { g: k, n, ...f }] }); };
   const mark = c => { const k = L.games.length - 1, sh = [...(L.shots || [])], old = (sh[k] || '').padEnd(L.games[k].length, '-'); sh[k] = old.slice(0, -1) + (old.at(-1) === c ? '-' : c); buzz(() => Haptics.selectionAsync()); up({ shots: sh }); };
   const finish = again => {
-    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, ...cup, games: S.gs.map((x, k) => ({ a: x.A, b: x.B, log: L.games[k], ...(/[12e]/.test(L.shots?.[k] || '') ? { sh: L.shots[k].padEnd(L.games[k].length, '-') } : {}) })) });
+    X.putMatch({ id: L.id, ts: Date.now(), st: L.start, a: L.a, b: L.b, target: L.target, ...cup, games: S.gs.map((x, k) => ({ a: x.A, b: x.B, log: L.games[k], ...(/[12e]/.test(L.shots?.[k] || '') ? { sh: L.shots[k].padEnd(L.games[k].length, '-') } : {}) })) });
     X.setLive(again ? { ...L, id: uid(), start: Date.now(), games: [''], shots: [], fix: [], first: S.done } : null);
     if (!again) { X.setting({ sel: [] }); go(L.cup ? 'cup' : 'home'); } X.toast('Match saved');
   };
   const typed = (a, b) => { const gs = [...S.gs.filter(x => x.over).map((x, k) => ({ a: x.A, b: x.B, log: L.games[k] })), { a, b }]; if (gs.filter(x => x.a > x.b).length * 2 === gs.length) { setStop(false); return X.toast('Each side has won one game. Play the third game first.'); }
-    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, ...cup, games: gs }); X.setLive(null); X.setting({ sel: [] }); go(L.cup ? 'cup' : 'home'); X.toast('Match saved'); };
+    X.putMatch({ id: L.id, ts: Date.now(), st: L.start, a: L.a, b: L.b, target: L.target, ...cup, games: gs }); X.setLive(null); X.setting({ sel: [] }); go(L.cup ? 'cup' : 'home'); X.toast('Match saved'); };
   const past = S.gs.filter(x => x.over);
   if (g.over) return <View style={{ flex: 1, backgroundColor: C[g.win][1], overflow: 'hidden' }}><ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: i.top + 16, paddingBottom: i.bottom + 18, paddingHorizontal: 20, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 16 }}>
