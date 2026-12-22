@@ -35,6 +35,8 @@ export function reschedule(o) {
 }
 export const testAlarm = async s => { try { if (Wake) { Wake.test(s); return true; } if (!on) return false; await prepare(); await N.scheduleNotificationAsync({ content: { title: 'Test alarm', body: 'It works.', sound: 'wake.wav', interruptionLevel: 'timeSensitive' }, trigger: { type: N.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: s } }); return true; } catch { return false; } };
 export async function alarmStatus() { if (!on) return { allowed: true, exact: true, battery: true }; try { if (Wake) return Wake.status(); } catch {} return { allowed: await allowed(false), exact: true, battery: true }; }
+export const isRinging = () => { try { return !!Wake?.ringing(); } catch { return false; } };
+export const stopRing = later => { try { later ? Wake?.later() : Wake?.stop(); } catch {} };
 export const openSettings = k => { try { Wake?.openSettings(k); } catch {} };
 export function onAnswer(f) {
   if (!on) return () => {};

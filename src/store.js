@@ -33,6 +33,8 @@ export function inRange(ms, r) {
 }
 
 const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, wakeAll: true, askOn: true, warm: '' } };
+// This month's attendance, and the week before it, is kept on the phone.
+const since = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), -7); };
 const months = ms => { const o = {}; for (const m of ms) (o[dayOf(m.ts).slice(0, 7)] ??= []).push(m); return o; };
 const byTime = ms => ms.sort((a, b) => a.ts - b.ts);
 
@@ -44,8 +46,8 @@ async function load(P) {
   const core = got.core ?? {};
   if (core.demo) { await AsyncStorage.multiRemove(keys); return { s: EMPTY, out: {}, cur: null }; } // sample data of the first version
   const matches = byTime(Object.keys(got).filter(k => k.startsWith('m:')).flatMap(k => got[k]));
-  const y = new Date(); y.setDate(y.getDate() - 2); // older days of attendance stay online only
-  const att = Object.fromEntries(Object.entries(core.att ?? {}).filter(([d]) => d >= keyOf(y)));
+  const y = since(); // older days of attendance stay online only
+  const att = Object.fromEntries(Object.entries(core.att ?? {}).filter(([d]) => P === box(null) || d >= keyOf(y)));
   return { s: { ...EMPTY, ...core, att, set: { ...EMPTY.set, ...core.set }, matches }, out: got.out ?? {}, cur: got.cur ?? null };
 }
 async function save(P, prev, next) {
@@ -121,8 +123,8 @@ export function StoreProvider({ gid = null, children }) {
     };
     const pull = async () => {
       const g = x => sb.from(x).select(x === 'live' ? 'data' : x === 'players' ? 'id,data' : 'id,data,deleted,updated_at').eq('group_id', gid);
-      const y = new Date(); y.setDate(y.getDate() - 2);
-      const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at').eq('group_id', gid).gte('day', keyOf(y))]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
+      const y = since();
+      const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at').eq('group_id', gid).gte('day', keyOf(y)).order('day', { ascending: false }).limit(1000)]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
       let from = cur.current ? new Date(+new Date(cur.current) - 120000).toISOString() : '1970-01-01T00:00:00Z', all = [];
       for (let i = 0; ; i += 1000) { const r = await g('matches').gte('updated_at', from).order('updated_at').order('id').range(i, i + 999); if (r.error) throw r.error; all = all.concat(r.data); if (r.data.length < 1000) break; }
       let ex = []; for (let i = 0; ; i += 1000) { const r = await sb.from('extras').select('id,data,deleted').eq('group_id', gid).order('id').range(i, i + 999); if (r.error) throw r.error; ex = ex.concat(r.data); if (r.data.length < 1000) break; }
@@ -181,6 +183,7 @@ export function StoreProvider({ gid = null, children }) {
       putExtra: (id, x) => change(s => ({ extra: { ...s.extra, [id]: x } })), delExtra: id => change(s => { const { [id]: _, ...extra } = s.extra; return { extra }; }),
       plan: cleanPlan(gid ? group?.settings : S.set.plan), att: d => S.att[d] ?? {},
       mark: (d, i, o) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], [i]: { c: null, h: null, ...s.att[d]?.[i], ...o } } } })),
+      cameMany: (d, ids) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], ...Object.fromEntries(ids.filter(i => !s.att[d]?.[i]?.h).map((i, k) => [i, { c: null, ...s.att[d]?.[i], h: Date.now() - 1000 + k }])) } } })),
       hereAt: d => Object.fromEntries(Object.entries(S.att[d] ?? {}).filter(([i, x]) => x.h && S.players[i] && !S.players[i].off).map(([i, x]) => [i, x.h])),
       setting: o => change(s => ({ set: { ...s.set, ...o } })),
       putPlayer: (id, p) => change(s => ({ players: { ...s.players, [id]: p } })),

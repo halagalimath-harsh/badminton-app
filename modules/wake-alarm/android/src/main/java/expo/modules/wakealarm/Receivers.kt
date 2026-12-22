@@ -11,10 +11,7 @@ class AlarmReceiver : BroadcastReceiver() {
     when (i.action) {
       Alarms.FIRE -> Alarms.ring(c, title, body)
       Alarms.STOP -> Alarms.stop(c)
-      Alarms.LATER -> {
-        Alarms.stop(c)
-        Alarms.set(c, Alarms.SNOOZE, System.currentTimeMillis() + 5 * 60 * 1000L, title, body)
-      }
+      Alarms.LATER -> Alarms.later(c)
     }
   }
 }

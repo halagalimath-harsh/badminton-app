@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { C, F } from '../theme';
-import { Icon } from '../art';
-import { Btn, Card, Seg, Sheet, T, st } from '../ui';
+import { Icon, Shuttle } from '../art';
+import { Btn, Card, Float, Seg, Sheet, T, st } from '../ui';
 import { addMin, clock, keyOf } from '../plan';
-import { alarmStatus, alarmTimes, allowed, openSettings, testAlarm } from '../alarm';
+import { alarmStatus, alarmTimes, allowed, isRinging, openSettings, stopRing, testAlarm } from '../alarm';
 import { useStore } from '../store';
 import { Step } from './Plan';
 
@@ -31,4 +31,15 @@ function Body({ onClose, openPlan }) {
     <Btn icon="bell" title={left > 0 ? `Rings in ${left}. Lock your phone now` : 'Test: ring in 10 seconds'} onPress={test} disabled={left > 0} testID="testalarm" />
     <T s={14} c={C.mut}>The alarm uses your phone’s alarm volume, so it rings in silent mode too.{Platform.OS === 'android' ? ' Some phones (Xiaomi, Oppo, Vivo, Realme) also need “Autostart” switched on for this app in the phone’s settings.' : ''}</T>
     <Btn kind="go" title="Done" onPress={onClose} testID="wakedone" /></>;
+}
+
+// Shown over everything while the alarm rings.
+export function Ringing() {
+  const X = useStore(), [on, setOn] = useState(false);
+  useEffect(() => { if (Platform.OS !== 'android') return; const look = () => setOn(isRinging()); look(); const t = setInterval(look, 1000); return () => clearInterval(t); }, []);
+  if (!on) return null;
+  const end = later => { stopRing(later); setOn(false); }, n = new Date();
+  return <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }}>
+    <Float by={18}><Shuttle size={130} tilt={24} /></Float><T s={84} f={F.num} c="#fff">{clock(`${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`)}</T><T s={28} f={F.head} c="#fff" a="center">Time for badminton</T>{X.plan && <T s={18} f={F.bold} c="#fff" a="center">Starts at {clock(X.plan.start)}{X.plan.place ? `, ${X.plan.place}` : ''}</T>}
+    <View style={{ alignSelf: 'stretch', maxWidth: 460, width: '100%', marginTop: 20, gap: 12 }}><Btn kind="white" title="I’m awake. Stop" onPress={() => end(false)} style={{ minHeight: 72 }} testID="ringstop" /><Btn kind="dark" title="5 more minutes" onPress={() => end(true)} testID="ringlater" /></View></View>;
 }

@@ -27,13 +27,13 @@ def shot(name):
 def alarms():
     d = sh('dumpsys alarm'); return sorted({m for m in re.findall(r'triggerTime=([\d-]+ [\d:]+)', '\n'.join(b for b in d.split('Alarm{') if PKG in b[:400] or 'wakealarm' in b[:900]))} | {m for m in re.findall(r'origWhen=([\d-]+ [\d:]+)', '\n'.join(b for b in re.split(r'\n\s+(?=RTC_WAKEUP|ELAPSED)', d) if 'wakealarm.FIRE' in b))})
 def ringing():
-    n = sh('dumpsys notification --noredact'); a = sh('dumpsys audio')
-    note = any('badminton-alarm' in b and PKG in b for b in n.split('NotificationRecord(')[1:])
+    a = sh('dumpsys audio')
+    note = any(PKG in l and ('|7001|' in l or '|7004|' in l) for l in sh('cmd notification list', ok=False).splitlines())
     loud = any('USAGE_ALARM' in l and 'state:started' in l for l in a.splitlines())
     return note, loud
 def check(name, good, more=''):
     print(('PASS ' if good else 'FAIL ') + name, more, flush=True)
-    if not good: shot('fail'); print(sh('logcat -d -t 400 *:W')[-6000:]); raise SystemExit(1)
+    if not good: shot('fail'); print([l.strip()[:200] for l in sh('dumpsys audio').splitlines() if 'piid' in l][-12:]); print('\n'.join(l for l in sh('logcat -d -t 3000').splitlines() if any(k in l for k in ('WakeAlarm', 'RingService', 'wakealarm', 'AndroidRuntime', 'ForegroundService')))[-5000:]); raise SystemExit(1)
 
 adb('root', ok=False); time.sleep(3); adb('wait-for-device')
 sdk = int(sh('getprop ro.build.version.sdk')); print('Android API', sdk)
@@ -48,7 +48,8 @@ a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:
 tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(15)
 check('test alarm rings with the screen locked', all(ringing()), ringing()); time.sleep(25)
 check('it keeps ringing until stopped', all(ringing()), ringing()); sh('input keyevent 224'); time.sleep(2); shot('locked')
-sh('wm dismiss-keyguard'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(2); shot('ring')
+sh('wm dismiss-keyguard'); time.sleep(3); shot('app')
+sh('cmd statusbar expand-notifications'); time.sleep(2); shot('ring')
 stop = next((k for k in ('Stop', 'STOP') if any(n.get('text') == k or n.get('content-desc') == k for n in screen().iter('node'))), 'Stop'); tap(stop); time.sleep(2)
 check('Stop silences it', not any(ringing()), ringing()); sh('cmd statusbar collapse')
 
@@ -62,4 +63,6 @@ a = alarms(); check('alarm is still set after a restart', any('06:00:00' in x fo
 day = min(x for x in a if '06:00:00' in x).split()[0].split('-'); y, m, d = day if len(day) == 3 else ('2026', *day)
 sh('settings put global auto_time 0'); sh(f'date {m}{d}0559{y}.40'); sh('input keyevent 223'); time.sleep(40)
 check('real morning alarm rings at 6:00, app closed, phone restarted', all(ringing()), sh('date').strip())
+sh('input keyevent 224'); sh('wm dismiss-keyguard'); time.sleep(4); sh(start); time.sleep(4); shot('stop-screen'); tap('ringlater'); time.sleep(2)
+check('5 more minutes silences it', not any(ringing()), ringing()); check('and rings again later', any('06:0' in x and '06:00:00' not in x for x in alarms()), alarms()[:3])
 print('ALL PASSED')

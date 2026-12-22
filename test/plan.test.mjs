@@ -18,3 +18,10 @@ test('a late player joins the line', () => { const { c } = sim(6, 'fair', 6, tru
 test('winners stay, at most three games', () => { const here = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }, g = [{ ts: 10, a: ['a', 'b'], b: ['c', 'd'], games: [{ a: 15, b: 3 }] }]; const x = P.nextGame({ here, games: g, rot: 'win' }); assert.deepEqual([x.a, x.b.sort()], [['a', 'b'], ['e', 'f']]); assert.ok(sim(6, 'win', 9).c.p5 > 0); });
 test('two or three players get singles, and a waiting player keeps score', () => { const x = P.nextGame({ here: { a: 1, b: 2, c: 3 }, games: [] }); assert.deepEqual([x.a, x.b, x.keeper], [['a'], ['b'], 'c']); assert.equal(P.nextGame({ here: { a: 1 }, games: [] }), null); });
 test('short games near the end', () => assert.deepEqual([60, 12, 5].map(l => P.fitTarget(21, l)), [21, 15, 11]));
+test('attendance: played, missed, and days nobody played', () => {
+  const m = (d, a, b) => ({ ts: +new Date(2026, 11, d, 7), a, b, games: [{ a: 15, b: 9 }] }), x = P.attendance({ matches: [m(1, ['a'], ['b']), m(2, ['a'], ['c']), m(4, ['a'], ['b'])], att: { '2026-12-04': { d: { h: 5 }, e: { h: null } } }, plan, key: '2026-12', now: D(6, 12, 0), ids: ['a', 'b', 'c', 'd', 'e'] });
+  assert.equal(x.played, 3); assert.equal(x.none, 3); // 3rd, 5th and 6th
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map(i => [x.by[i].came.length, x.by[i].missed.length]), [[3, 0], [2, 1], [1, 1], [1, 0], [0, 3]]);
+  assert.equal(x.dates[0].s, 'play'); assert.equal(x.dates[6].s, 'next');
+});
+test('today is not missed before the time is over', () => { const m = [{ ts: +D(5, 7, 0), a: ['a'], b: ['b'], games: [] }, { ts: +D(6, 6, 40), a: ['a'], b: ['c'], games: [] }]; const at = h => P.attendance({ matches: m, att: {}, plan, key: '2026-12', now: D(6, h, 50), ids: ['b'] }).by.b.missed.length; assert.equal(at(6), 0); assert.equal(at(8), 1); });

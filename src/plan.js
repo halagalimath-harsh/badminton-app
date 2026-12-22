@@ -46,3 +46,18 @@ export function nextGame({ here, games, r = {}, rot = 'fair' }) {
   const [p, q, s, t] = line, best = [[[p, q], [s, t]], [[p, s], [q, t]], [[p, t], [q, s]]].map(x => [x, Math.abs(avg(x[0], r) - avg(x[1], r)) + 60 * ((pair[k(x[0])] || 0) + (pair[k(x[1])] || 0))]).sort((x, y) => x[1] - y[1])[0][0];
   return done(...best);
 }
+
+// Attendance of one month. A person "came" when marked at the court or when they played a match.
+// "Missed" counts only days when the group did play. Planned days when nobody played are "none".
+export function attendance({ matches, att, plan, key, now = new Date(), ids }) {
+  const came = {}, first = {}, add = (d, i) => { (came[d] ??= new Set()).add(i); if (!first[i] || d < first[i]) first[i] = d; };
+  for (const m of matches) { const d = keyOf(new Date(m.ts)); for (const i of [...m.a, ...m.b]) add(d, i); }
+  for (const d in att) for (const i in att[d]) if (att[d][i]?.h) add(d, i);
+  const all = Object.keys(came).sort(), start = all[0], [y, mo] = key.split('-').map(Number), tod = keyOf(now), dates = [];
+  for (let n = 1; n <= new Date(y, mo, 0).getDate(); n++) {
+    const d = `${key}-${pad(n)}`, on = !!plan?.days.includes(new Date(y, mo - 1, n).getDay()), over = d < tod || (d === tod && plan && now >= +at(d, plan.start) + span(plan) * 6e4);
+    dates.push({ d, n, s: came[d] ? 'play' : !over ? (d === tod ? 'today' : 'next') : on && start && d > start ? 'none' : 'off' });
+  }
+  const by = {}; for (const i of ids) { const c = dates.filter(x => came[x.d]?.has(i)).map(x => x.d), m = dates.filter(x => x.s === 'play' && !came[x.d].has(i) && x.d >= (first[i] ?? start) && (x.d < tod || dates.find(q => q.d === tod && plan && now >= +at(tod, plan.start) + span(plan) * 6e4))).map(x => x.d); by[i] = { came: c, missed: m }; }
+  return { dates, by, came, played: dates.filter(x => x.s === 'play').length, none: dates.filter(x => x.s === 'none').length };
+}

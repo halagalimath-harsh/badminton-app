@@ -21,6 +21,8 @@ class WakeAlarmModule : Module() {
     Function("setAlarms") { list: String -> Alarms.save(context, list) }
     Function("test") { seconds: Int -> Alarms.set(context, Alarms.TEST, System.currentTimeMillis() + seconds * 1000L, "Test alarm", "It works. Tap Stop.") }
     Function("stop") { Alarms.stop(context) }
+    Function("later") { Alarms.later(context) }
+    Function("ringing") { Alarms.ringing(context) }
     Function("status") {
       val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
       mapOf("allowed" to Alarms.allowed(context), "exact" to Alarms.exact(context), "battery" to power.isIgnoringBatteryOptimizations(context.packageName))

@@ -13,7 +13,7 @@ export const Bg = ({ children, style }) => <View style={[{ flex: 1, backgroundCo
 export function Tap({ onPress, style, children, label, disabled, scale = .96, ...p }) {
   const v = useRef(new Animated.Value(1)).current, to = x => Animated.spring(v, { toValue: x, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 6 }).start();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, ...(p.selected === undefined ? {} : { selected: p.selected }) }} disabled={disabled} onPress={onPress} onPressIn={() => to(scale)} onPressOut={() => to(1)} testID={p.testID} style={p.outer}>
-    <Animated.View style={[style, { transform: [{ scale: v }] }, disabled && { opacity: .45 }]}>{children}</Animated.View></Pressable>;
+    <Animated.View style={[disabled && { opacity: .45 }, style, { transform: [{ scale: v }] }]}>{children}</Animated.View></Pressable>;
 }
 
 const KIND = { go: [C.coral, '#fff'], dark: [C.ink, '#fff'], white: ['#fff', C.coral], soft: [C.soft, C.ink], blue: [C.blue, '#fff'] };

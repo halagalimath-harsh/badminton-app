@@ -15,8 +15,10 @@ import org.json.JSONObject
 
 /** Alarms are kept on the phone, set with the system alarm clock, and ring until someone stops them. */
 internal object Alarms {
-  private const val CHANNEL = "badminton-alarm"
-  private const val NOTE = 7001
+  private const val CHANNEL = "badminton-ring"
+  private const val LOUD = "badminton-ring-loud"
+  const val NOTE = 7001
+  private const val BACKUP = 7004
   private const val FIRST = 7100
   private const val MAX = 30
   const val TEST = 7199
@@ -74,33 +76,59 @@ internal object Alarms {
 
   private fun sound(c: Context): Uri = Uri.parse("android.resource://" + c.packageName + "/" + R.raw.wake_alarm)
 
+  // CHANNEL is silent, because RingService plays the sound. LOUD is the fallback, where the notification itself rings.
   private fun channel(c: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val ch = NotificationChannel(CHANNEL, "Wake-up alarm", NotificationManager.IMPORTANCE_HIGH)
-    ch.setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-    ch.enableVibration(true)
-    ch.vibrationPattern = longArrayOf(0, 700, 500, 700, 500)
-    ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-    notes(c).createNotificationChannel(ch)
+    for (id in listOf(CHANNEL, LOUD)) {
+      val ch = NotificationChannel(id, if (id == CHANNEL) "Wake-up alarm" else "Wake-up alarm (backup)", NotificationManager.IMPORTANCE_HIGH)
+      if (id == CHANNEL) ch.setSound(null, null) else {
+        ch.setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        ch.enableVibration(true)
+        ch.vibrationPattern = longArrayOf(0, 700, 500, 700, 500)
+      }
+      ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      notes(c).createNotificationChannel(ch)
+    }
   }
 
   @Suppress("DEPRECATION")
-  fun ring(c: Context, title: String, body: String) {
+  fun note(c: Context, title: String, body: String, loud: Boolean): Notification {
     channel(c)
-    val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, CHANNEL) else
-      Notification.Builder(c).setPriority(Notification.PRIORITY_MAX).setVibrate(longArrayOf(0, 700, 500, 700, 500))
-        .setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+    val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, if (loud) LOUD else CHANNEL) else Notification.Builder(c).setPriority(Notification.PRIORITY_MAX)
+    if (loud && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) b.setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
       .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
-      .setOngoing(true).setAutoCancel(true).setShowWhen(true).setColor(0xFFE8402D.toInt())
+      .setOngoing(true).setShowWhen(true).setColor(0xFFE8402D.toInt())
       .addAction(Notification.Action.Builder(null, "Stop", send(c, 7002, STOP)).build())
       .addAction(Notification.Action.Builder(null, "5 more minutes", send(c, 7003, LATER, title, body)).build())
     openApp(c)?.let { b.setContentIntent(it).setFullScreenIntent(it, true) }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(10 * 60 * 1000L)
-    val n = b.build()
-    n.flags = n.flags or Notification.FLAG_INSISTENT // repeat the sound until it is stopped
-    notes(c).notify(NOTE, n)
+    if (loud && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(10 * 60 * 1000L)
+    return b.build()
   }
 
-  fun stop(c: Context) = notes(c).cancel(NOTE)
+  fun ring(c: Context, title: String, body: String) {
+    prefs(c).edit().putString("title", title).putString("body", body).apply()
+    val i = Intent(c, RingService::class.java).putExtra("title", title).putExtra("body", body)
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(i) else c.startService(i)
+    } catch (e: Exception) {
+      android.util.Log.e("WakeAlarm", "service refused, using the notification", e)
+      val n = note(c, title, body, true)
+      n.flags = n.flags or Notification.FLAG_INSISTENT // repeat the sound until it is stopped
+      notes(c).notify(BACKUP, n)
+    }
+  }
+
+  fun ringing(c: Context) = RingService.ringing || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && notes(c).activeNotifications.any { it.id == BACKUP })
+
+  fun stop(c: Context) {
+    c.stopService(Intent(c, RingService::class.java))
+    notes(c).cancel(BACKUP)
+  }
+
+  fun later(c: Context) {
+    val p = prefs(c)
+    stop(c)
+    set(c, SNOOZE, System.currentTimeMillis() + 5 * 60 * 1000L, p.getString("title", null) ?: "Badminton", p.getString("body", null) ?: "")
+  }
 }

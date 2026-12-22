@@ -23,7 +23,7 @@ import Costs from './src/screens/Costs';
 import Cup from './src/screens/Cup';
 import Nearby from './src/screens/Nearby';
 import Warmup from './src/screens/Warmup';
-import AlarmSheet, { answersOf } from './src/screens/Alarm';
+import AlarmSheet, { Ringing, answersOf } from './src/screens/Alarm';
 import { PlanSheet } from './src/screens/Plan';
 import { onAnswer, reschedule } from './src/alarm';
 import { moment } from './src/plan';
@@ -48,18 +48,19 @@ function Shell() {
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go('home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
   if (!X.S) return <Wait />;
-  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'live', 'players', 'warmup', 'costs', 'cup', 'nearby'].includes(view), over = view === 'home';
+  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'add', 'live', 'players', 'warmup', 'costs', 'cup', 'nearby'].includes(view), over = view === 'home';
   const linking = X.gid && !X.me && (link || c.link?.gid === X.gid), n = X.gid ? X.waiting() : 0;
   const note = X.net === 'lost' ? 'You are no longer in this group.' : X.net === 'off' ? (n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} will be sent later.` : 'Offline. Showing saved scores.') : '';
   return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style={over ? 'light' : 'dark'} />
-    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup go={go} /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' ? <Ranking who={setPl} go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
+    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup key="s" go={go} /> : view === 'add' ? <Setup key="a" go={go} past /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' || view === 'month' ? <Ranking key={view} who={setPl} go={go} first={view === 'month' ? 'mon' : 'rank'} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>
-        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0]} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={13} f={F.bold} c={view === t[0] ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
+        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0] || (view === 'month' && t[0] === 'ranking')} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] || (view === 'month' && t[0] === 'ranking') ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={13} f={F.bold} c={view === t[0] || (view === 'month' && t[0] === 'ranking') ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
       </View></View>}
     <Sheet open={!!ed} onClose={() => setEd(null)}>{ed && <EditMatch key={ed.id} m={ed} close={() => setEd(null)} />}</Sheet>
     <Sheet open={!!pl} onClose={() => setPl(null)}>{pl && <Profile key={pl} id={pl} close={() => setPl(null)} />}</Sheet>
+    <Ringing />
     <AlarmSheet open={bell} onClose={() => setBell(false)} openPlan={() => setPlan(true)} />
     <PlanSheet open={plan} onClose={() => setPlan(false)} />
     <LinkMe open={!!linking} isNew={!!c.link?.isNew && c.link.gid === X.gid} onDone={() => { setLink(false); c.linked(); }} />
