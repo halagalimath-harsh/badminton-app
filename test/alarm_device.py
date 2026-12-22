@@ -1,0 +1,65 @@
+"""Runs on a virtual Android phone: does the alarm really ring? Usage: python3 test/alarm_device.py app.apk"""
+import base64, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+PKG = 'com.halagalimath.dailybadminton'
+def adb(*a, ok=True, t=90):
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t)
+    if ok and r.returncode: raise SystemExit(f'adb {a} failed: {r.stdout} {r.stderr}')
+    return r.stdout
+sh = lambda c, **k: adb('shell', c, **k)
+def screen():
+    for _ in range(8):
+        sh('uiautomator dump /sdcard/u.xml', ok=False); x = sh('cat /sdcard/u.xml', ok=False)
+        try: return ET.fromstring(x[x.index('<?xml'):])
+        except Exception: time.sleep(2)
+    raise SystemExit('screen could not be read')
+def find(key, wait=40):
+    end = time.time() + wait
+    while time.time() < end:
+        for n in screen().iter('node'):
+            if n.get('resource-id') == key or n.get('text') == key or n.get('content-desc') == key:
+                b = list(map(int, re.findall(r'\d+', n.get('bounds')))); return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        time.sleep(1)
+    print('ON SCREEN:', [n.get('text') for n in screen().iter('node') if n.get('text')][:40]); shot('missing'); raise SystemExit(f'not found: {key}')
+def tap(key): x, y = find(key); sh(f'input tap {x} {y}'); time.sleep(1.5)
+def shot(name):
+    sh('screencap -p /sdcard/s.png'); adb('pull', '/sdcard/s.png', f'{name}.png')
+def alarms():
+    d = sh('dumpsys alarm'); return sorted({m for m in re.findall(r'triggerTime=([\d-]+ [\d:]+)', '\n'.join(b for b in d.split('Alarm{') if PKG in b[:400] or 'wakealarm' in b[:900]))} | {m for m in re.findall(r'origWhen=([\d-]+ [\d:]+)', '\n'.join(b for b in re.split(r'\n\s+(?=RTC_WAKEUP|ELAPSED)', d) if 'wakealarm.FIRE' in b))})
+def ringing():
+    n = sh('dumpsys notification --noredact'); a = sh('dumpsys audio')
+    note = any('badminton-alarm' in b and PKG in b for b in n.split('NotificationRecord(')[1:])
+    loud = any('USAGE_ALARM' in l and 'state:started' in l for l in a.splitlines())
+    return note, loud
+def check(name, good, more=''):
+    print(('PASS ' if good else 'FAIL ') + name, more, flush=True)
+    if not good: shot('fail'); print(sh('logcat -d -t 400 *:W')[-6000:]); raise SystemExit(1)
+
+adb('root', ok=False); time.sleep(3); adb('wait-for-device')
+sdk = int(sh('getprop ro.build.version.sdk')); print('Android API', sdk)
+sh('cmd alarm set-timezone Asia/Kolkata', ok=False); sh('setprop persist.sys.timezone Asia/Kolkata', ok=False); sh('settings put global auto_time 0')
+sh('date 122318002026.00', ok=False); sh('cmd media_session volume --stream 4 --set 5', ok=False)
+adb('install', '-r', sys.argv[1], t=300)
+if sdk >= 33: sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+start = f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'
+sh(start); tap('tab-me'); tap('toplan'); tap('saveplan'); time.sleep(4)
+a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
+
+tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(15)
+check('test alarm rings with the screen locked', all(ringing()), ringing()); time.sleep(25)
+check('it keeps ringing until stopped', all(ringing()), ringing()); sh('input keyevent 224'); time.sleep(2); shot('locked')
+sh('wm dismiss-keyguard'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(2); shot('ring')
+stop = next((k for k in ('Stop', 'STOP') if any(n.get('text') == k or n.get('content-desc') == k for n in screen().iter('node'))), 'Stop'); tap(stop); time.sleep(2)
+check('Stop silences it', not any(ringing()), ringing()); sh('cmd statusbar collapse')
+
+adb('reboot'); adb('wait-for-device', t=300)
+for _ in range(90):
+    if sh('getprop sys.boot_completed', ok=False).strip() == '1': break
+    time.sleep(2)
+time.sleep(35); adb('root', ok=False); time.sleep(3); adb('wait-for-device'); sh('wm dismiss-keyguard', ok=False)
+a = alarms(); check('alarm is still set after a restart', any('06:00:00' in x for x in a), a[:4])
+
+day = min(x for x in a if '06:00:00' in x).split()[0].split('-'); y, m, d = day if len(day) == 3 else ('2026', *day)
+sh('settings put global auto_time 0'); sh(f'date {m}{d}0559{y}.40'); sh('input keyevent 223'); time.sleep(40)
+check('real morning alarm rings at 6:00, app closed, phone restarted', all(ringing()), sh('date').strip())
+print('ALL PASSED')

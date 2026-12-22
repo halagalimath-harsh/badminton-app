@@ -8,7 +8,8 @@ import { addNames, dayOf, inRange, plural, today, uid, useStore } from '../store
 import { useCloud } from '../cloud';
 import { liveState, table } from '../rules';
 import { addMin, at, clock, fitTarget, keyOf, moment, nextGame, span } from '../plan';
-import { allowed, canClock, clockAlarm } from '../alarm';
+import { allowed } from '../alarm';
+import { alarmText, nextAlarm } from './Alarm';
 import MatchCard from '../MatchCard';
 import Score from './Score';
 import { cupState } from '../cup';
@@ -18,10 +19,7 @@ const dayName = d => { const n = new Date(), t = new Date(n.getFullYear(), n.get
 const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 export async function answer(X, day, yes) {
   X.mark(day, X.me, { c: yes }); if (!yes) return X.toast('Okay. Your group can see that.');
-  const { wake, wakeOn, clockDay } = X.S.set, t = X.plan && clock(addMin(X.plan.start, -wake)); if (!X.plan || !wakeOn) return X.toast('See you there!');
-  const ok = await allowed(true), soon = +at(day, X.plan.start, -wake) - Date.now();
-  if (canClock && soon > 0 && soon < 864e5 && clockDay !== day) { X.setting({ clockDay: day }); if (await clockAlarm(X.plan, wake)) return X.toast(`Alarm set for ${t}`); }
-  X.toast(ok && soon > 0 ? `Alarm set for ${t}` : 'See you there!');
+  await allowed(true); const t = X.plan && X.S.set.wakeOn && +at(day, X.plan.start, -X.S.set.wake) > Date.now(); X.toast(t ? `See you there! Alarm at ${clock(addMin(X.plan.start, -X.S.set.wake))}` : 'See you there!');
 }
 
 function Hero({ sub, big, children, pic }) {
@@ -56,7 +54,7 @@ export default function Home({ go, edit, who, openPlan }) {
   if (few) { hero = <Hero pic big="Add the people you play with" sub="It takes one minute"><Btn kind="white" title="Add players" onPress={() => go('players')} testID="startm" /></Hero>; body = X.gid ? <Card style={{ gap: 10 }}><T s={22} f={F.head}>Friends can join from their own phone</T><T s={15} c={C.mut}>Add their names first. Then send the invite code, and each friend picks their name.</T><Btn kind="blue" title="See the invite code" onPress={() => go('me')} /></Card> : null; }
   else if (!play) {
     const at6 = `${dayName(day)}, ${clock(plan.start)}`;
-    hero = !X.me ? <Hero pic big={at6} sub="Tap each player who is coming" /> : mine?.c === true ? <Hero pic="cheer" big={`See you ${dayName(day).toLowerCase()}`} sub={`${clock(plan.start)}${S.set.wakeOn ? `. Alarm at ${clock(addMin(plan.start, -S.set.wake))}` : ''}`}><Btn kind="white" title="I can’t come any more" onPress={() => { answer(X, day, false); if (canClock && S.set.clockDay === day) X.toast('Also switch off the alarm in your Clock app.'); }} testID="no" /></Hero>
+    hero = !X.me ? <Hero pic big={at6} sub="Tap each player who is coming" /> : mine?.c === true ? <Hero pic="cheer" big={`See you ${dayName(day).toLowerCase()}`} sub={`${clock(plan.start)}${S.set.wakeOn ? `. Alarm at ${clock(addMin(plan.start, -S.set.wake))}` : ''}`}><Btn kind="white" title="I can’t come any more" onPress={() => { answer(X, day, false); }} testID="no" /></Hero>
       : <Hero pic big={mine?.c === false ? 'You’re not coming' : 'Are you coming?'} sub={at6}>{mine?.c === false ? <Btn kind="white" title="I can come after all" onPress={() => answer(X, day, true)} testID="yes" /> : two(<Btn kind="white" outer={{ flex: 1.3 }} title="Yes, I’m coming" onPress={() => answer(X, day, true)} testID="yes" />, <Btn kind="dark" outer={{ flex: 1 }} title="Not this time" onPress={() => answer(X, day, false)} testID="no" />)}</Hero>;
     body = <><Card bg={yes.length >= 4 ? '#dff7ec' : C.sunL} style={{ gap: 4 }}><T s={22} f={F.head} testID="count">{yes.length} of {Math.max(members.length, yes.length)} coming</T><T s={15}>{yes.length >= 4 ? 'Enough for doubles.' : `${plural(4 - yes.length, 'more player')} needed for doubles.`}</T></Card>
       <People X={X} title="Coming" ids={yes} onPress={setPick} /><People X={X} title="No answer yet" ids={open} onPress={setPick} dim /><People X={X} title="Not coming" ids={no} onPress={setPick} dim />

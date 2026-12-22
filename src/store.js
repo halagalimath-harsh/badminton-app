@@ -32,7 +32,7 @@ export function inRange(ms, r) {
   return ms.filter(m => m.ts >= +d);
 }
 
-const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, askOn: true, warm: '' } };
+const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, wakeAll: true, askOn: true, warm: '' } };
 const months = ms => { const o = {}; for (const m of ms) (o[dayOf(m.ts).slice(0, 7)] ??= []).push(m); return o; };
 const byTime = ms => ms.sort((a, b) => a.ts - b.ts);
 

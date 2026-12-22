@@ -20,11 +20,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "permissions": [
-        "android.permission.USE_EXACT_ALARM",
-        "com.android.alarm.permission.SET_ALARM"
-      ]
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"

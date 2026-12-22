@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { AppState, BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -23,6 +23,7 @@ import Costs from './src/screens/Costs';
 import Cup from './src/screens/Cup';
 import Nearby from './src/screens/Nearby';
 import Warmup from './src/screens/Warmup';
+import AlarmSheet, { answersOf } from './src/screens/Alarm';
 import { PlanSheet } from './src/screens/Plan';
 import { onAnswer, reschedule } from './src/alarm';
 import { moment } from './src/plan';
@@ -36,12 +37,13 @@ const TABS = [['home', 'Today', 'home'], ['ranking', 'Ranking', 'rank'], ['histo
 const Wait = ({ children }) => <Bg style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: 30 }}><Shuttle size={90} />{children}</Bg>;
 
 function Shell() {
-  const X = useStore(), c = useCloud(), i = useSafeAreaInsets(), [v, setV] = useState('home'), [plan, setPlan] = useState(false), [ed, setEd] = useState(null), [pl, setPl] = useState(null), [link, setLink] = useState(false);
+  const X = useStore(), c = useCloud(), i = useSafeAreaInsets(), [v, setV] = useState('home'), [plan, setPlan] = useState(false), [bell, setBell] = useState(false), [seen, setSeen] = useState(0), [ed, setEd] = useState(null), [pl, setPl] = useState(null), [link, setLink] = useState(false);
   const go = to => setV(to === 'play' ? 'home' : to), ref = useRef(X); ref.current = X;
   // Keep this phone's reminders in step with the plan and with who said yes.
-  const answers = X.S && X.me ? Object.fromEntries(Object.entries(X.S.att).filter(([, d]) => typeof d[X.me]?.c === 'boolean').map(([k, d]) => [k, d[X.me].c])) : {}, m = X.S && X.plan ? moment(X.plan) : null, here = m && X.me && X.S.att[m.day]?.[X.me]?.h ? m.day : null;
-  const want = X.S ? JSON.stringify([X.plan, answers, here, X.S.set.wake, X.S.set.wakeOn, X.S.set.askOn, c.group?.name, today()]) : '';
-  useEffect(() => { if (!want) return; const t = setTimeout(() => reschedule({ gid: X.gid, plan: X.plan, group: c.group?.name, answers, here, wake: X.S.set.wake, wakeOn: X.S.set.wakeOn, askOn: X.S.set.askOn }), 800); return () => clearTimeout(t); }, [want]);
+  const answers = X.S ? answersOf(X) : {}, m = X.S && X.plan ? moment(X.plan) : null, here = m && X.me && X.S.att[m.day]?.[X.me]?.h ? m.day : null;
+  const want = X.S ? JSON.stringify([X.plan, answers, here, X.S.set.wake, X.S.set.wakeOn, X.S.set.wakeAll, X.S.set.askOn, c.group?.name, today(), seen]) : '';
+  useEffect(() => { if (!want) return; const t = setTimeout(() => reschedule({ gid: X.gid, plan: X.plan, group: c.group?.name, answers, here, wake: X.S.set.wake, wakeOn: X.S.set.wakeOn, wakeAll: X.S.set.wakeAll, askOn: X.S.set.askOn }), 800); return () => clearTimeout(t); }, [want]);
+  useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'active') setSeen(n => n + 1); }); return () => a.remove(); }, []);
   const loaded = !!X.S; useEffect(() => { if (!loaded) return; return onAnswer((g, day, yes) => { setV('home'); const x = ref.current; if (yes !== null && g === x.gid && x.me) answer(x, day, yes); }); }, [loaded]);
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go('home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
@@ -50,7 +52,7 @@ function Shell() {
   const linking = X.gid && !X.me && (link || c.link?.gid === X.gid), n = X.gid ? X.waiting() : 0;
   const note = X.net === 'lost' ? 'You are no longer in this group.' : X.net === 'off' ? (n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} will be sent later.` : 'Offline. Showing saved scores.') : '';
   return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style={over ? 'light' : 'dark'} />
-    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup go={go} /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' ? <Ranking who={setPl} go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} />}</View>
+    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup go={go} /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' ? <Ranking who={setPl} go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>
@@ -58,6 +60,7 @@ function Shell() {
       </View></View>}
     <Sheet open={!!ed} onClose={() => setEd(null)}>{ed && <EditMatch key={ed.id} m={ed} close={() => setEd(null)} />}</Sheet>
     <Sheet open={!!pl} onClose={() => setPl(null)}>{pl && <Profile key={pl} id={pl} close={() => setPl(null)} />}</Sheet>
+    <AlarmSheet open={bell} onClose={() => setBell(false)} openPlan={() => setPlan(true)} />
     <PlanSheet open={plan} onClose={() => setPlan(false)} />
     <LinkMe open={!!linking} isNew={!!c.link?.isNew && c.link.gid === X.gid} onDone={() => { setLink(false); c.linked(); }} />
     {X.msg && <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, top: i.top + 8, alignItems: 'center' }}><View accessibilityLiveRegion="polite" style={[st.row, st.lift, { backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 18, minHeight: 50, gap: 14, maxWidth: 560 }]}><T s={15} f={F.bold} c="#fff" style={{ flexShrink: 1, paddingVertical: 8 }}>{X.msg.text}</T>{X.msg.undo && <Tap testID="tundo" onPress={() => { X.closeToast(); X.msg.undo(); }} style={{ padding: 10 }}><T f={F.bold} s={15} c={C.sun}>Undo</T></Tap>}</View></View>}

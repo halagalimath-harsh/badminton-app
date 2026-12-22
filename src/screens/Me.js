@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 import { C, F } from '../theme';
 import { Icon, Player } from '../art';
-import { Avatar, Btn, Card, Field, H, Page, Row, Seg, Sheet, T, Tap, Tile, st } from '../ui';
+import { Avatar, Btn, Card, Field, H, Page, Row, Sheet, T, Tap, Tile, st } from '../ui';
 import { plural, useStore } from '../store';
 import { useCloud } from '../cloud';
 import { table } from '../rules';
@@ -10,12 +10,12 @@ import Backup from './Backup';
 import { balances, money } from '../money';
 import { cupState } from '../cup';
 import { GroupForm } from './Groups';
-import { Step, daysText } from './Plan';
-import { addMin, clock } from '../plan';
-import { allowed } from '../alarm';
+import { daysText } from './Plan';
+import { alarmText, nextAlarm } from './Alarm';
+import { clock } from '../plan';
 
 const nice = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
-export default function Me({ go, who, link, openPlan }) {
+export default function Me({ go, who, link, openPlan, openAlarm }) {
   const X = useStore(), c = useCloud(), { S, R } = X, [sh, setSh] = useState(null), [stats, setStats] = useState(null), [nm, setNm] = useState(''), [er, setE] = useState(''), [busy, setB] = useState(false), g = c.group, x = table(S.matches).find(t => t.id === X.me);
   useEffect(() => { if (c.on) c.stats().then(r => setStats(r.data ?? null)); }, []);
   const close = () => { setSh(null); setE(''); };
@@ -38,14 +38,11 @@ export default function Me({ go, who, link, openPlan }) {
       <Row icon="star" title="Tournament" sub={!cup ? 'The app makes the fixtures' : cs.winner !== null ? `${cup.name}: won by ${X.team(cup.teams[cs.winner])}` : `${cup.name}: ${cs.done} of ${cs.total} played`} onPress={() => go('cup')} testID="tocup" />
       {c.on && <Row icon="pair" title="Players nearby" sub={X.conf.city ? `Groups in ${X.conf.city}` : 'Find a player when you are short'} onPress={() => go('nearby')} testID="tonear" />}
       <Row icon="clock" title="Playing time" sub={X.plan ? `${clock(X.plan.start)} to ${clock(X.plan.end)}, ${daysText(X.plan.days)}` : 'Not set yet'} onPress={openPlan} testID="toplan" />
-      <Row icon="sun" title="Reminders and alarm" sub={!X.plan ? 'Set your playing time first' : S.set.wakeOn ? `Alarm at ${clock(addMin(X.plan.start, -S.set.wake))} when you are coming` : 'Alarm is off'} onPress={X.plan ? () => { setSh('wake'); allowed(true); } : undefined} testID="towake" />
+      <Row icon="bell" title="Morning alarm" sub={!X.plan ? 'Set your playing time first' : !S.set.wakeOn ? 'Off' : nextAlarm(X) ? `Next: ${alarmText(nextAlarm(X))}` : 'No alarm is set'} onPress={openAlarm} testID="towake" />
       <Row icon="people" title="Players" sub={plural(X.active.length, 'player')} onPress={() => go('players')} testID="toplayers" />
       <Row icon={S.set.voice ? 'sound' : 'mute'} title="Read the score aloud" onPress={() => X.setting({ voice: !S.set.voice })} right={<T f={F.bold} c={S.set.voice ? C.mint : C.mut}>{S.set.voice ? 'On' : 'Off'}</T>} />
       <Row icon="share" title="Back up or restore scores" onPress={() => setSh('backup')} testID="backup" />
       {c.on && <><Row icon="plus" title="Start or join another group" onPress={() => setSh('group')} testID="another" /><Row icon="out" title="Log out" onPress={() => setSh('out')} testID="logout" /><Row icon="close" title="Leave this group" onPress={() => setSh('leave')} /><Row icon="bin" title="Delete my account" color={C.coral} onPress={() => setSh('del')} testID="delacc" /></>}</View>
-    <Sheet open={sh === 'wake'} onClose={close}>{X.plan && <><T s={30} f={F.head}>Reminders and alarm</T><T c={C.mut}>Only for this phone. The alarm rings only on days when you said you are coming.</T>
-      <Seg opts={[[true, 'Alarm on'], [false, 'Alarm off']]} value={S.set.wakeOn} onChange={v => X.setting({ wakeOn: v })} />{S.set.wakeOn && <Step id="wake" label="Ring at" value={clock(addMin(X.plan.start, -S.set.wake))} onMinus={() => S.set.wake < 180 && X.setting({ wake: S.set.wake + 5 })} onPlus={() => S.set.wake > 5 && X.setting({ wake: S.set.wake - 5 })} />}
-      <View style={{ gap: 6 }}><T f={F.bold}>Ask me the evening before</T><Seg opts={[['y', 'Yes'], ['n', 'No']]} value={S.set.askOn ? 'y' : 'n'} onChange={v => X.setting({ askOn: v === 'y' })} /></View><Btn kind="go" title="Done" onPress={close} testID="wakedone" /></>}</Sheet>
     <Backup open={sh === 'backup'} onClose={close} />
     <Sheet open={sh === 'group'} onClose={close}><T s={30} f={F.head}>Another group</T><GroupForm onDone={close} /></Sheet>
     <Sheet open={sh === 'name'} onClose={close}><T s={30} f={F.head}>Your name</T><Field label="Name" value={nm} onChangeText={setNm} maxLength={18} autoCapitalize="words" />{!!er && <T f={F.bold} c={C.coral}>{er}</T>}<Btn kind="go" title="Save" onPress={rename} busy={busy} /></Sheet>
