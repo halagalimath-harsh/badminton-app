@@ -54,13 +54,52 @@ create table if not exists public.attendance (
   updated_at timestamptz not null default now(),
   primary key (group_id, day, player_id)
 );
+-- Shared costs and tournaments.
+create table if not exists public.extras (
+  group_id uuid not null references public.groups (id) on delete cascade,
+  id text not null check (char_length(id) <= 40),
+  data jsonb not null check (pg_column_size(data) < 6000),
+  deleted boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (group_id, id)
+);
+-- "We need a player": seen by everyone with an account who picks the same city. No contact details.
+create table if not exists public.needs (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  group_name text not null,
+  city text not null check (char_length(city) between 2 and 40),
+  place text not null default '' check (char_length(place) <= 40),
+  starts_at timestamptz not null,
+  day date not null,
+  spots int not null check (spots between 1 and 6),
+  closed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists needs_city on public.needs (city, starts_at);
+create index if not exists needs_group on public.needs (group_id);
+create table if not exists public.replies (
+  need_id uuid not null references public.needs (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null,
+  status text not null default 'asked' check (status in ('asked', 'yes', 'no', 'left')),
+  created_at timestamptz not null default now(),
+  primary key (need_id, user_id)
+);
+create index if not exists replies_user on public.replies (user_id);
+create table if not exists public.reports (
+  need_id uuid not null references public.needs (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  primary key (need_id, user_id)
+);
+create index if not exists reports_user on public.reports (user_id);
 -- People who may see the user counts in the app. Only you can add rows, here in Supabase.
 create table if not exists public.app_admins (user_id uuid primary key references auth.users (id) on delete cascade);
 
 create or replace function public.stamp() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at := now(); return new; end $$;
 do $$ declare t text; begin
-  foreach t in array array['players', 'matches', 'live', 'attendance'] loop
+  foreach t in array array['players', 'matches', 'live', 'attendance', 'extras'] loop
     execute format('drop trigger if exists stamp on public.%I', t);
     execute format('create trigger stamp before insert or update on public.%I for each row execute function public.stamp()', t);
   end loop; end $$;
@@ -85,13 +124,18 @@ alter table public.players enable row level security;
 alter table public.matches enable row level security;
 alter table public.live enable row level security;
 alter table public.attendance enable row level security;
+alter table public.extras enable row level security;
+alter table public.needs enable row level security;
+alter table public.replies enable row level security;
+alter table public.reports enable row level security;
 alter table public.app_admins enable row level security;
 
-revoke all on public.profiles, public.groups, public.members, public.players, public.matches, public.live, public.attendance, public.app_admins from anon, authenticated;
+revoke all on public.profiles, public.groups, public.members, public.players, public.matches, public.live, public.attendance, public.extras, public.needs, public.replies, public.reports, public.app_admins from anon, authenticated;
 grant select on public.profiles, public.groups, public.members to authenticated;
 grant update (name, last_seen) on public.profiles to authenticated;
 grant update (name, settings) on public.groups to authenticated;
-grant select, insert, update on public.players, public.matches, public.live, public.attendance to authenticated;
+grant select, insert, update on public.players, public.matches, public.live, public.attendance, public.extras to authenticated;
+grant select on public.needs, public.replies to authenticated;
 
 do $$ declare t text; begin
   drop policy if exists own on public.profiles;
@@ -102,10 +146,51 @@ do $$ declare t text; begin
   create policy edit on public.groups for update to authenticated using (public.is_member(id)) with check (public.is_member(id));
   drop policy if exists mine on public.members;
   create policy mine on public.members for select to authenticated using (public.is_member(group_id));
-  foreach t in array array['players', 'matches', 'live', 'attendance'] loop
+  foreach t in array array['players', 'matches', 'live', 'attendance', 'extras'] loop
     execute format('drop policy if exists mine on public.%I', t);
     execute format('create policy mine on public.%I for all to authenticated using (public.is_member(group_id)) with check (public.is_member(group_id))', t);
   end loop; end $$;
+
+create or replace function public.need_group(n uuid) returns uuid language sql stable security definer set search_path = '' as $$ select group_id from public.needs where id = n $$;
+create or replace function public.need_hidden(n uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select (select count(*) from public.reports where need_id = n) >= 3 or exists (select 1 from public.reports where need_id = n and user_id = auth.uid()) $$;
+drop policy if exists look on public.needs;
+create policy look on public.needs for select to authenticated using (public.is_member(group_id) or (not closed and starts_at > now() and not public.need_hidden(id)) or exists (select 1 from public.replies r where r.need_id = id and r.user_id = (select auth.uid())));
+drop policy if exists look on public.replies;
+create policy look on public.replies for select to authenticated using (user_id = (select auth.uid()) or public.is_member(public.need_group(need_id)));
+
+create or replace function public.post_need(g uuid, in_city text, at timestamptz, on_day date, how_many int) returns uuid language plpgsql security definer set search_path = '' as $$
+declare n uuid; x public.groups;
+begin
+  if not public.is_member(g) then raise exception 'Log in first'; end if;
+  if at < now() or at > now() + interval '8 days' then raise exception 'You already missed this time'; end if;
+  select * into x from public.groups where id = g;
+  if (select count(*) from public.needs where group_id = g and created_at > now() - interval '1 day') >= 10 then raise exception 'You already asked many times today'; end if;
+  update public.needs set closed = true where group_id = g and not closed;
+  insert into public.needs (group_id, group_name, city, place, starts_at, day, spots) values (g, x.name, lower(trim(in_city)), left(coalesce(x.settings ->> 'place', ''), 40), at, on_day, how_many) returning id into n;
+  return n;
+end $$;
+create or replace function public.close_need(n uuid) returns void language sql security definer set search_path = '' as $$
+  update public.needs set closed = true where id = n and public.is_member(group_id) $$;
+create or replace function public.answer_need(n uuid, come boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare x public.needs;
+begin
+  select * into x from public.needs where id = n;
+  if x.id is null or auth.uid() is null then raise exception 'No group is asking any more'; end if;
+  if not come then update public.replies set status = 'left' where need_id = n and user_id = auth.uid(); return; end if;
+  if x.closed or x.starts_at < now() or public.need_hidden(n) then raise exception 'No group is asking any more'; end if;
+  if public.is_member(x.group_id) then raise exception 'You already belong to this group'; end if;
+  insert into public.replies (need_id, user_id, name) select n, id, name from public.profiles where id = auth.uid()
+    on conflict (need_id, user_id) do update set status = 'asked' where public.replies.status = 'left';
+end $$;
+create or replace function public.decide_reply(n uuid, who uuid, yes boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_member(public.need_group(n)) then raise exception 'Log in first'; end if;
+  update public.replies set status = case when yes then 'yes' else 'no' end where need_id = n and user_id = who and status <> 'left';
+  if (select count(*) from public.replies where need_id = n and status = 'yes') >= (select spots from public.needs where id = n) then update public.needs set closed = true where id = n; end if;
+end $$;
+create or replace function public.report_need(n uuid) returns void language sql security definer set search_path = '' as $$
+  insert into public.reports (need_id, user_id) select n, auth.uid() where auth.uid() is not null on conflict do nothing $$;
 
 create or replace function public.create_group(group_name text) returns public.groups language plpgsql security definer set search_path = '' as $$
 declare g public.groups; c text; abc constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -149,13 +234,13 @@ begin
     'matches', (select count(*) from public.matches where not deleted));
 end $$;
 
-revoke execute on function public.stamp(), public.new_user(), public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats() from public, anon, authenticated;
-grant execute on function public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats() to authenticated;
+revoke execute on function public.stamp(), public.new_user(), public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats(), public.need_group(uuid), public.need_hidden(uuid), public.post_need(uuid, text, timestamptz, date, int), public.close_need(uuid), public.answer_need(uuid, boolean), public.decide_reply(uuid, uuid, boolean), public.report_need(uuid) from public, anon, authenticated;
+grant execute on function public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats(), public.need_group(uuid), public.need_hidden(uuid), public.post_need(uuid, text, timestamptz, date, int), public.close_need(uuid), public.answer_need(uuid, boolean), public.decide_reply(uuid, uuid, boolean), public.report_need(uuid) to authenticated;
 
 -- Live updates to every phone in the group.
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['players', 'matches', 'live', 'attendance'] loop
+    foreach t in array array['players', 'matches', 'live', 'attendance', 'extras'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t); end if;
     end loop; end if; end $$;

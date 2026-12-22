@@ -69,6 +69,7 @@ export default function Live({ go }) {
   useEffect(() => { activateKeepAwakeAsync('live').catch(() => {}); return () => { Promise.resolve().then(() => deactivateKeepAwake('live')).catch(() => {}); hush(); }; }, []);
   if (!L) return <Bg />;
   // Redo is offered only while nothing else has changed the score, here or on another phone.
+  const cup = L.cup ? { cup: L.cup, fx: L.fx } : {};
   const canRedo = !!gone[0] && gone[0].id === L.id && JSON.stringify(back(gone[0].games)) === JSON.stringify(L.games);
   const S = liveState(L), g = S.g, zero = L.games.length === 1 && !L.games[0], single = L.a.length === 1;
   const ids = s => s === 'A' ? L.a : L.b, up = o => X.setLive({ ...L, ...o });
@@ -87,19 +88,19 @@ export default function Live({ go }) {
   const setServe = f => { const k = L.games.length - 1, n = L.games[k].length; up({ fix: [...(L.fix || []).filter(x => x.g !== k || x.n !== n), { g: k, n, ...f }] }); };
   const mark = c => { const k = L.games.length - 1, sh = [...(L.shots || [])], old = (sh[k] || '').padEnd(L.games[k].length, '-'); sh[k] = old.slice(0, -1) + (old.at(-1) === c ? '-' : c); buzz(() => Haptics.selectionAsync()); up({ shots: sh }); };
   const finish = again => {
-    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, games: S.gs.map((x, k) => ({ a: x.A, b: x.B, log: L.games[k], ...(/[12e]/.test(L.shots?.[k] || '') ? { sh: L.shots[k].padEnd(L.games[k].length, '-') } : {}) })) });
+    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, ...cup, games: S.gs.map((x, k) => ({ a: x.A, b: x.B, log: L.games[k], ...(/[12e]/.test(L.shots?.[k] || '') ? { sh: L.shots[k].padEnd(L.games[k].length, '-') } : {}) })) });
     X.setLive(again ? { ...L, id: uid(), start: Date.now(), games: [''], shots: [], fix: [], first: S.done } : null);
-    if (!again) { X.setting({ sel: [] }); go('home'); } X.toast('Match saved');
+    if (!again) { X.setting({ sel: [] }); go(L.cup ? 'cup' : 'home'); } X.toast('Match saved');
   };
   const typed = (a, b) => { const gs = [...S.gs.filter(x => x.over).map((x, k) => ({ a: x.A, b: x.B, log: L.games[k] })), { a, b }]; if (gs.filter(x => x.a > x.b).length * 2 === gs.length) { setStop(false); return X.toast('Each side has won one game. Play the third game first.'); }
-    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, games: gs }); X.setLive(null); X.setting({ sel: [] }); go('home'); X.toast('Match saved'); };
+    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, ...cup, games: gs }); X.setLive(null); X.setting({ sel: [] }); go(L.cup ? 'cup' : 'home'); X.toast('Match saved'); };
   const past = S.gs.filter(x => x.over);
   if (g.over) return <View style={{ flex: 1, backgroundColor: C[g.win][1], overflow: 'hidden' }}><ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: i.top + 16, paddingBottom: i.bottom + 18, paddingHorizontal: 20, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 16 }}>
       <View style={{ width: ph * 1.25, height: ph * 1.25, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ position: 'absolute', bottom: 0, width: ph * 1.06, height: ph * 1.06, borderRadius: ph, backgroundColor: '#ffffff2e' }} /><Player cheer size={ph * .8} /><View style={{ position: 'absolute', left: -4, bottom: 0 }}><Trophy size={ph * .42} /></View></View>
       <T s={18} f={F.bold} c="#fff">{S.done ? 'Match won by' : `Game ${L.games.length} won by`}</T><T s={46} f={F.num} c="#fff" a="center">{X.team(ids(g.win))}</T>
       <View style={{ backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 22, paddingVertical: 6 }}><T s={past.length > 2 ? 34 : 52} f={F.num} c={C[g.win][1]}>{past.map(x => `${x.A}–${x.B}`).join('   ')}</T></View><T c="#fff" a="center" f={F.bold}>Against {X.team(ids(other(g.win)))}</T></View>
-    <View style={{ gap: 10 }}>{S.done ? <><Btn kind="white" title="Save and see who is next" onPress={() => finish(false)} testID="save" /><Btn kind="dark" title="Same teams again" onPress={() => finish(true)} testID="rematch" /></> : <Btn kind="white" title={`Start game ${L.games.length + 1}`} onPress={() => up({ games: [...L.games, ''] })} testID="nextg" />}<Tap onPress={undo} testID="undo" style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 46 }]}><Icon n="undo" size={20} color="#fff" /><T f={F.bold} c="#fff">Undo last point</T></Tap></View></ScrollView>
+    <View style={{ gap: 10 }}>{S.done ? <><Btn kind="white" title="Save and see who is next" onPress={() => finish(false)} testID="save" />{!L.cup && <Btn kind="dark" title="Same teams again" onPress={() => finish(true)} testID="rematch" />}</> : <Btn kind="white" title={`Start game ${L.games.length + 1}`} onPress={() => up({ games: [...L.games, ''] })} testID="nextg" />}<Tap onPress={undo} testID="undo" style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 46 }]}><Icon n="undo" size={20} color="#fff" /><T f={F.bold} c="#fff">Undo last point</T></Tap></View></ScrollView>
     {S.done && <Confetti key={L.id} />}
   </View>;
   const a = gamePt(g, 'A'), b = gamePt(g, 'B'), gp = a ? 'A' : 'B', dq = g.A === g.B && g.A >= L.target - 1;

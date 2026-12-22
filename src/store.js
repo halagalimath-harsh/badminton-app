@@ -3,8 +3,9 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ratings } from './rules';
 import { cleanPlan, keyOf } from './plan';
+import { CUR } from './money';
 import { N_COLORS } from './theme';
-import { cleanAtt, cleanLive, cleanMatch, cleanPlayer } from './clean';
+import { cleanAtt, cleanExtra, cleanLive, cleanMatch, cleanPlayer } from './clean';
 import { sb, useCloud } from './cloud';
 
 const pad = n => String(n).padStart(2, '0');
@@ -31,7 +32,7 @@ export function inRange(ms, r) {
   return ms.filter(m => m.ts >= +d);
 }
 
-const EMPTY = { players: {}, matches: [], live: null, att: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, askOn: true, warm: '' } };
+const EMPTY = { players: {}, matches: [], live: null, att: {}, extra: {}, set: { dbl: true, target: 21, best: 1, voice: true, shots: false, range: 'today', sel: [], wake: 30, wakeOn: true, askOn: true, warm: '' } };
 const months = ms => { const o = {}; for (const m of ms) (o[dayOf(m.ts).slice(0, 7)] ??= []).push(m); return o; };
 const byTime = ms => ms.sort((a, b) => a.ts - b.ts);
 
@@ -71,6 +72,7 @@ function changes(prev, next) {
     for (const [id, m] of a) o['m:' + id] = { ...m, gone: true };
   }
   if (prev.live !== next.live) o.live = next.live;
+  if (prev.extra !== next.extra) { for (const k in next.extra) if (prev.extra[k] !== next.extra[k]) o['x:' + k] = next.extra[k]; for (const k in prev.extra) if (!(k in next.extra)) o['x:' + k] = { ...prev.extra[k], gone: true }; }
   if (prev.att !== next.att) for (const d in next.att) for (const i in next.att[d]) if (prev.att[d]?.[i] !== next.att[d][i]) o[`a:${d}:${i}`] = next.att[d][i];
   return o;
 }
@@ -100,7 +102,7 @@ export function StoreProvider({ gid = null, children }) {
       .catch(() => Platform.OS === 'web' ? (ref.current = EMPTY, setS(EMPTY), gid && sb && start()) : setErr('Your saved matches could not be opened. Close the app fully and open it again. Nothing has been deleted.'));
     let poll, retry, ch, app;
     // Rows from other phones. Anything still waiting to be sent from this phone wins until it is sent.
-    const take = (players, matches, live, att = []) => {
+    const take = (players, matches, live, att = [], extra = []) => {
       const prev = ref.current, next = { ...prev }, wait = out.current;
       const ps = players.filter(r => !(('p:' + r.id) in wait)).map(r => [r.id, cleanPlayer(r.data)]).filter(([i, p]) => p && JSON.stringify(p) !== JSON.stringify(prev.players[i]));
       if (ps.length) next.players = { ...prev.players, ...Object.fromEntries(ps) };
@@ -113,7 +115,9 @@ export function StoreProvider({ gid = null, children }) {
       if (live && !('live' in wait)) { const L = cleanLive(live.data); if (JSON.stringify(L) !== JSON.stringify(prev.live)) next.live = L; }
       const as = att.filter(x => !((`a:${x.day}:${x.player_id}`) in wait)).map(x => [x.day, x.player_id, cleanAtt(x)]).filter(([d, i, x]) => JSON.stringify(x) !== JSON.stringify(prev.att[d]?.[i]));
       if (as.length) { next.att = { ...prev.att }; for (const [d, i, x] of as) next.att[d] = { ...next.att[d], [i]: x }; }
-      if (next.att !== prev.att || next.players !== prev.players || next.matches !== prev.matches || next.live !== prev.live) keep(prev, next);
+      const xs = extra.filter(x => !(('x:' + x.id) in wait)).map(x => [x.id, x.deleted ? null : cleanExtra(x.data)]).filter(([i, x]) => JSON.stringify(x ?? undefined) !== JSON.stringify(prev.extra[i]));
+      if (xs.length) { next.extra = { ...prev.extra }; for (const [i, x] of xs) if (x) next.extra[i] = x; else delete next.extra[i]; }
+      if (next.extra !== prev.extra || next.att !== prev.att || next.players !== prev.players || next.matches !== prev.matches || next.live !== prev.live) keep(prev, next);
     };
     const pull = async () => {
       const g = x => sb.from(x).select(x === 'live' ? 'data' : x === 'players' ? 'id,data' : 'id,data,deleted,updated_at').eq('group_id', gid);
@@ -121,9 +125,10 @@ export function StoreProvider({ gid = null, children }) {
       const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at').eq('group_id', gid).gte('day', keyOf(y))]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
       let from = cur.current ? new Date(+new Date(cur.current) - 120000).toISOString() : '1970-01-01T00:00:00Z', all = [];
       for (let i = 0; ; i += 1000) { const r = await g('matches').gte('updated_at', from).order('updated_at').order('id').range(i, i + 999); if (r.error) throw r.error; all = all.concat(r.data); if (r.data.length < 1000) break; }
+      let ex = []; for (let i = 0; ; i += 1000) { const r = await sb.from('extras').select('id,data,deleted').eq('group_id', gid).order('id').range(i, i + 999); if (r.error) throw r.error; ex = ex.concat(r.data); if (r.data.length < 1000) break; }
       if (dead.current) return;
       if (all.length) cur.current = all[all.length - 1].updated_at;
-      take(p.data, all, l.data ?? { data: null }, w.data); setFresh(true);
+      take(p.data, all, l.data ?? { data: null }, w.data, ex); setFresh(true);
     };
     const push = async () => {
       if (busy.current || dead.current) return; busy.current = true; clearTimeout(retry);
@@ -131,8 +136,8 @@ export function StoreProvider({ gid = null, children }) {
         for (let ks; (ks = Object.keys(out.current)).length && !dead.current;) {
           setNet(n => n === 'off' ? n : 'busy');
           const kind = ks[0][0], batch = (kind === 'l' ? ks.slice(0, 1) : ks.filter(k => k[0] === kind).slice(0, 200)).map(k => [k, out.current[k]]);
-          const rows = batch.map(([k, x]) => { if (kind === 'l') return { group_id: gid, data: x }; if (kind === 'a') return { group_id: gid, day: k.slice(2, 12), player_id: k.slice(13), coming: x.c, here_at: x.h ? new Date(x.h).toISOString() : null }; const id = k.slice(2); if (kind === 'p') return { group_id: gid, id, data: x }; const { gone, ...data } = x; return { group_id: gid, id, data, deleted: !!gone }; });
-          const { error } = await sb.from(kind === 'l' ? 'live' : kind === 'a' ? 'attendance' : kind === 'p' ? 'players' : 'matches').upsert(rows);
+          const rows = batch.map(([k, x]) => { if (kind === 'l') return { group_id: gid, data: x }; if (kind === 'x') { const { gone, ...data } = x; return { group_id: gid, id: k.slice(2), data, deleted: !!gone }; } if (kind === 'a') return { group_id: gid, day: k.slice(2, 12), player_id: k.slice(13), coming: x.c, here_at: x.h ? new Date(x.h).toISOString() : null }; const id = k.slice(2); if (kind === 'p') return { group_id: gid, id, data: x }; const { gone, ...data } = x; return { group_id: gid, id, data, deleted: !!gone }; });
+          const { error } = await sb.from(kind === 'l' ? 'live' : kind === 'a' ? 'attendance' : kind === 'x' ? 'extras' : kind === 'p' ? 'players' : 'matches').upsert(rows);
           if (error) throw error;
           const left = { ...out.current }; for (const [k, x] of batch) if (left[k] === x) delete left[k]; out.current = left;
           const o = JSON.stringify(left); q.current = q.current.then(() => AsyncStorage.setItem(P + 'out', o)).catch(() => {});
@@ -153,6 +158,7 @@ export function StoreProvider({ gid = null, children }) {
         .on('postgres_changes', on('players'), x => x.new?.id && take([x.new], [], null))
         .on('postgres_changes', on('matches'), x => x.new?.id && take([], [x.new], null))
         .on('postgres_changes', on('attendance'), x => x.new?.player_id && take([], [], null, [x.new]))
+        .on('postgres_changes', on('extras'), x => x.new?.id && take([], [], null, [], [x.new]))
         .on('postgres_changes', on('live'), x => x.new?.group_id && take([], [], x.new))
         .subscribe(s => { joined = s === 'SUBSCRIBED'; if (joined) sync(); });
       // Without the live connection, ask for news every few seconds while the app is open.
@@ -170,6 +176,9 @@ export function StoreProvider({ gid = null, children }) {
       me: user ? Object.keys(S.players).find(i => S.players[i].u === user.id && !S.players[i].off) ?? null : null,
       team: ids => ids.map(name).join(' & '),
       active: Object.entries(S.players).filter(([, p]) => !p.off).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name)),
+      conf: (gid ? group?.settings : S.set.plan) || {}, cur: CUR.includes((gid ? group?.settings : S.set.plan)?.cur) ? (gid ? group.settings : S.set.plan).cur : '₹',
+      costs: Object.entries(S.extra).filter(([, x]) => x.k === 'cost').map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts), cups: Object.entries(S.extra).filter(([, x]) => x.k === 'cup').map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts),
+      putExtra: (id, x) => change(s => ({ extra: { ...s.extra, [id]: x } })), delExtra: id => change(s => { const { [id]: _, ...extra } = s.extra; return { extra }; }),
       plan: cleanPlan(gid ? group?.settings : S.set.plan), att: d => S.att[d] ?? {},
       mark: (d, i, o) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], [i]: { c: null, h: null, ...s.att[d]?.[i], ...o } } } })),
       hereAt: d => Object.fromEntries(Object.entries(S.att[d] ?? {}).filter(([i, x]) => x.h && S.players[i] && !S.players[i].off).map(([i, x]) => [i, x.h])),

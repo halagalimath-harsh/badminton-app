@@ -81,4 +81,15 @@ export function records(ms, day, team) {
   games.push({ k: 'star', t: 'Highest team score', ids: hi.w, s: `${team(hi.w)} scored ${hi.h} in one game, against ${team(hi.v)}`, why: 'The whole team’s points, whoever was serving', m: hi.m });
   return { people, games: games.map(({ m, ...r }) => ({ ...r, day: day(m.ts) })) };
 }
-export { winPoints, serving, serveFix, shots, CAP, other, over, replay, liveState, winner, exp as winChance, avg, ratings, table, streak, pairs, split };
+// One month. key is "2026-12". here: {player: days marked as present}, when it is known.
+function monthly(all, key, monthOf, dayOf, here = {}, skip = () => false) {
+  const ms = all.filter(m => monthOf(m.ts) === key), days = {}, open = new Set();
+  for (const m of ms) { const d = dayOf(m.ts); open.add(d); for (const i of [...m.a, ...m.b]) (days[i] ??= new Set()).add(d); }
+  for (const i in here) for (const d of here[i]) { (days[i] ??= new Set()).add(d); open.add(d); }
+  const att = Object.entries(days).filter(([i]) => !skip(i)).map(([id, s]) => ({ id, n: s.size })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+  const T = table(ms), was = ratings(all.filter(m => monthOf(m.ts) < key)).r, now = ratings(all.filter(m => monthOf(m.ts) <= key)).r;
+  const up = T.filter(x => x.n >= 5 && !skip(x.id)).map(x => ({ id: x.id, d: Math.round(now[x.id] - (was[x.id] ?? 1000)) })).filter(x => x.d > 0).sort((a, b) => b.d - a.d)[0] || null;
+  const pair = pairs(ms).filter(x => x.n >= 3 && x.w && !x.ids.some(skip)).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0] || null;
+  return { ms, days: open.size, att, top: T.find(x => !skip(x.id) && x.w) || null, up, pair, points: ms.flatMap(m => m.games).reduce((n, g) => n + g.a + g.b, 0) };
+}
+export { monthly, winPoints, serving, serveFix, shots, CAP, other, over, replay, liveState, winner, exp as winChance, avg, ratings, table, streak, pairs, split };

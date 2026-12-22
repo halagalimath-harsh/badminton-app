@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
-import { Crown, Icon, Player } from '../art';
+import { Crown, Icon, Player, Trophy } from '../art';
 import { Avatar, Btn, Card, Faces, H, Input, Page, Sheet, T, Tap, st } from '../ui';
 import { addNames, dayOf, inRange, plural, today, uid, useStore } from '../store';
 import { useCloud } from '../cloud';
@@ -11,6 +11,8 @@ import { addMin, at, clock, fitTarget, keyOf, moment, nextGame, span } from '../
 import { allowed, canClock, clockAlarm } from '../alarm';
 import MatchCard from '../MatchCard';
 import Score from './Score';
+import { cupState } from '../cup';
+import { NearCard } from './Nearby';
 
 const dayName = d => { const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return d === keyOf(n) ? 'Today' : d === keyOf(t) ? 'Tomorrow' : at(d, '12:00').toLocaleDateString('en-IN', { weekday: 'long' }); };
 const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
@@ -39,14 +41,15 @@ export default function Home({ go, edit, who, openPlan }) {
   const real = moment(plan, now), extraDay = force === today() || (S.live && real.phase === 'ask'), play = real.phase === 'play' || extraDay, day = extraDay && real.phase === 'ask' ? today() : real.day, left = extraDay && real.phase === 'ask' ? null : real.left;
   const att = X.att(day), members = X.active.filter(p => !p.g).map(p => p.id), here = X.hereAt(day), hereIds = Object.keys(here).sort((a, b) => here[a] - here[b]), L = S.live, few = X.active.length < 2;
   const from = plan && !extraDay ? +at(day, plan.start) - 3 * 36e5 : 0, games = S.matches.filter(m => from ? m.ts >= from : dayOf(m.ts) === day), done = inRange(S.matches, 'today'), top = table(done).find(x => !S.players[x.id]?.g);
-  const yes = members.filter(p => att[p]?.c === true), no = members.filter(p => att[p]?.c === false), open = members.filter(p => (att[p]?.c ?? null) === null), mine = X.me ? att[X.me] : null;
+  const yes = X.active.filter(p => att[p.id]?.c === true).map(p => p.id), no = members.filter(p => att[p]?.c === false), open = members.filter(p => (att[p]?.c ?? null) === null), mine = X.me ? att[X.me] : null;
   const next = play && !L ? nextGame({ here, games, r: X.R.r, rot: plan?.rot }) : null, target = fitTarget(plan?.target ?? S.set.target, left);
   const arrive = p => X.mark(day, p, { h: here[p] ? null : Date.now() });
   const start = () => { if (S.live) return go('live'); X.setLive({ id: uid(), start: Date.now(), a: next.a, b: next.b, target, best: 1, first: 'A', games: [''] }); setNow(new Date()); };
-  const finish = (a, b) => { X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, games: [{ a, b }] }); X.setLive(null); setOver(false); X.toast('Match saved'); };
+  const finish = (a, b) => { X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, ...(L.cup ? { cup: L.cup, fx: L.fx } : {}), games: [{ a, b }] }); X.setLive(null); setOver(false); if (L.cup) go('cup'); X.toast('Match saved'); };
   const change = () => { X.setting({ dbl: next.a.length === 2, target, best: 1, sel: [...next.a, ...next.b] }); go('setup'); };
   const share = t => Share.share({ message: t }).catch(() => X.toast('Sharing is not available here.'));
   const remind = () => share(`Badminton ${dayName(day).toLowerCase()} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}.\nComing: ${yes.length ? yes.map(name).join(', ') : 'nobody yet'}${open.length ? `\nPlease answer: ${open.map(name).join(', ')}` : ''}`);
+  const cupOn = X.cups.find(c => !c.off && now - c.ts < 3 * 864e5 && cupState(c, S.matches).winner === null), short = play ? hereIds.length + yes.filter(p => !here[p]).length : yes.length;
   const two = (a, b) => <View style={{ flexDirection: 'row', gap: 10 }}>{a}{b}</View>;
 
   let hero, body;
@@ -55,7 +58,7 @@ export default function Home({ go, edit, who, openPlan }) {
     const at6 = `${dayName(day)}, ${clock(plan.start)}`;
     hero = !X.me ? <Hero pic big={at6} sub="Tap each player who is coming" /> : mine?.c === true ? <Hero pic="cheer" big={`See you ${dayName(day).toLowerCase()}`} sub={`${clock(plan.start)}${S.set.wakeOn ? `. Alarm at ${clock(addMin(plan.start, -S.set.wake))}` : ''}`}><Btn kind="white" title="I can’t come any more" onPress={() => { answer(X, day, false); if (canClock && S.set.clockDay === day) X.toast('Also switch off the alarm in your Clock app.'); }} testID="no" /></Hero>
       : <Hero pic big={mine?.c === false ? 'You’re not coming' : 'Are you coming?'} sub={at6}>{mine?.c === false ? <Btn kind="white" title="I can come after all" onPress={() => answer(X, day, true)} testID="yes" /> : two(<Btn kind="white" outer={{ flex: 1.3 }} title="Yes, I’m coming" onPress={() => answer(X, day, true)} testID="yes" />, <Btn kind="dark" outer={{ flex: 1 }} title="Not this time" onPress={() => answer(X, day, false)} testID="no" />)}</Hero>;
-    body = <><Card bg={yes.length >= 4 ? '#dff7ec' : C.sunL} style={{ gap: 4 }}><T s={22} f={F.head} testID="count">{yes.length} of {members.length} coming</T><T s={15}>{yes.length >= 4 ? 'Enough for doubles.' : `${plural(4 - yes.length, 'more player')} needed for doubles.`}</T></Card>
+    body = <><Card bg={yes.length >= 4 ? '#dff7ec' : C.sunL} style={{ gap: 4 }}><T s={22} f={F.head} testID="count">{yes.length} of {Math.max(members.length, yes.length)} coming</T><T s={15}>{yes.length >= 4 ? 'Enough for doubles.' : `${plural(4 - yes.length, 'more player')} needed for doubles.`}</T></Card>
       <People X={X} title="Coming" ids={yes} onPress={setPick} /><People X={X} title="No answer yet" ids={open} onPress={setPick} dim /><People X={X} title="Not coming" ids={no} onPress={setPick} dim />
       {two(<Btn outer={{ flex: 1 }} icon="share" title="Tell the group" onPress={remind} />, <Btn outer={{ flex: 1 }} title="Play now" onPress={() => setForce(today())} testID="playnow" />)}</>;
   } else {
@@ -80,7 +83,10 @@ export default function Home({ go, edit, who, openPlan }) {
       {extraDay && !L && real.phase === 'ask' && <Btn title="Finish playing" onPress={() => setForce('')} testID="finish" />}</>;
   }
   return <Page top={hero}>{!plan && !few && <Card bg="#e6efff" style={[st.row, { gap: 12 }]}><View style={{ flex: 1 }}><T s={20} f={F.head}>When do you play?</T><T s={15}>Set your time to get reminders and a countdown.</T></View><Btn kind="blue" title="Set time" onPress={openPlan} testID="setplan" /></Card>}
+    {cupOn && !few && <Tap onPress={() => go('cup')} scale={.98} testID="cupcard"><Card bg={C.sun} style={[st.row, { gap: 14 }]}><Trophy size={46} /><View style={{ flex: 1 }}><T s={20} f={F.head} numberOfLines={1}>{cupOn.name}</T><T s={15}>{(q => `${q.done} of ${q.total} games played`)(cupState(cupOn, S.matches))}</T></View><Icon n="right" size={20} /></Card></Tap>}
+    {X.gid && !few && <NearCard short={plan && short < 4 && !extraDay} go={go} />}
     {body}
+    {play && !L && !cupOn && new Date().getDay() === 0 && X.active.length > 3 && <Btn icon="star" title="Start a tournament" onPress={() => go('cup')} testID="suncup" />}
     {done.length > 0 && !L && <View style={{ gap: 12 }}><H right={<Tap onPress={() => go('history')} style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>All matches</T></Tap>}>Today’s result</H><View />
       {top && <Tap onPress={() => who(top.id)} scale={.98} testID="top"><Card bg={C.ink} style={[st.row, { gap: 14 }]}><View style={{ alignItems: 'center' }}><Crown size={28} /><Avatar p={S.players[top.id]} size={52} ring={C.sun} /></View><View style={{ flex: 1 }}><T s={15} f={F.bold} c={C.sun}>Top performer</T><T s={32} f={F.num} c="#fff" numberOfLines={1} adjustsFontSizeToFit>{name(top.id)}</T></View><T s={18} f={F.bold} c="#fff">{top.w} of {top.n} won</T></Card></Tap>}
       {done.slice(-2).reverse().map(m => <MatchCard key={m.id} m={m} onPress={() => edit(m)} />)}</View>}

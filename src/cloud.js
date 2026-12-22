@@ -73,6 +73,8 @@ export function CloudProvider({ children }) {
     joinGroup: async c => joined(await call(sb.rpc('join_group', { invite: c })), false),
     leaveGroup: async g => { const r = await call(sb.rpc('leave_group', { g })); if (!r.error) { const groups = ref.current.groups.filter(x => x.id !== g); put({ groups, gid: groups[0]?.id ?? null, link: null }); } return r; },
     savePlan: async (g, settings) => { const r = await call(sb.from('groups').update({ settings }).eq('id', g)); if (!r.error) put({ groups: ref.current.groups.map(x => x.id === g ? { ...x, settings } : x) }); return r; },
+    needs: async city => { const [a, b, c] = await Promise.all([call(sb.from('needs').select('id,group_id,group_name,city,place,starts_at,day,spots,closed').eq('city', city || '-').eq('closed', false).order('starts_at').limit(30)), ref.current.gid ? call(sb.from('needs').select('id,city,starts_at,day,spots,closed').eq('group_id', ref.current.gid).order('created_at', { ascending: false }).limit(1)) : {}, call(sb.from('replies').select('need_id,user_id,name,status,needs(group_name,place,starts_at,day)').order('created_at', { ascending: false }).limit(60))]); const error = a.error || b.error || c.error; return error ? { error } : { data: { near: a.data, own: b.data?.[0] ?? null, replies: c.data } }; },
+    rpc: (f, a) => call(sb.rpc(f, a)),
     pickGroup: gid => put({ gid }), linked: () => put({ link: null }),
     deleteAccount: async () => { const r = await call(sb.rpc('delete_account')); if (!r.error) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); } return r; },
     stats: () => call(sb.rpc('app_stats')),

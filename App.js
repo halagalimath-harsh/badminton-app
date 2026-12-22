@@ -19,6 +19,9 @@ import Live from './src/screens/Live';
 import Ranking from './src/screens/Ranking';
 import History from './src/screens/History';
 import Players from './src/screens/Players';
+import Costs from './src/screens/Costs';
+import Cup from './src/screens/Cup';
+import Nearby from './src/screens/Nearby';
 import Warmup from './src/screens/Warmup';
 import { PlanSheet } from './src/screens/Plan';
 import { onAnswer, reschedule } from './src/alarm';
@@ -43,11 +46,11 @@ function Shell() {
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go('home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
   if (!X.S) return <Wait />;
-  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'live', 'players', 'warmup'].includes(view), over = view === 'home';
+  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'live', 'players', 'warmup', 'costs', 'cup', 'nearby'].includes(view), over = view === 'home';
   const linking = X.gid && !X.me && (link || c.link?.gid === X.gid), n = X.gid ? X.waiting() : 0;
   const note = X.net === 'lost' ? 'You are no longer in this group.' : X.net === 'off' ? (n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} will be sent later.` : 'Offline. Showing saved scores.') : '';
   return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style={over ? 'light' : 'dark'} />
-    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup go={go} /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'ranking' ? <Ranking who={setPl} go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} />}</View>
+    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup go={go} /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'ranking' ? <Ranking who={setPl} go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} />}</View>
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>

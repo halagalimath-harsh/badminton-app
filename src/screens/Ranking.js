@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Share, View } from 'react-native';
 import { C, F, TINT } from '../theme';
 import { Crown, Icon, Player } from '../art';
+import Month from './Month';
 import { Avatar, Btn, Card, Faces, H, Page, Seg, T, Tap, st } from '../ui';
 import { RANGES, dayOf, inRange, longToday, niceDay, plural, useStore } from '../store';
 import { records, shots, table } from '../rules';
@@ -14,10 +15,10 @@ export default function Ranking({ who, go }) {
     Share.share({ message: x }).catch(() => X.toast('Sharing is not available here.'));
   };
   const step = [['#cfe0ff', 84], [C.sun, 122], ['#ffcabf', 60]];
-  return <Page title={tab === 'rank' ? 'Ranking' : 'Records'} right={<Btn icon="share" title="Share" onPress={share} style={{ minHeight: 46 }} />}>
-    <View style={{ gap: 10 }}><Seg opts={[['rank', 'Ranking'], ['rec', 'Records']]} value={tab} onChange={setTab} />
-      <View style={{ flexDirection: 'row', gap: 6 }}>{RANGES.map(([v, l]) => <Tap key={v} testID={'seg-' + v} selected={v === r} outer={{ flex: 1 }} onPress={() => X.setting({ range: v })} style={{ minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: v === r ? C.coral : C.line, backgroundColor: v === r ? C.coral : '#fff' }}><T s={15} f={F.bold} c={v === r ? '#fff' : C.mut} numberOfLines={1}>{l}</T></Tap>)}</View></View>
-    {!tb.length ? <Card bg={C.sunL} style={{ alignItems: 'center', gap: 8, paddingTop: 20, paddingBottom: 28 }}><Player size={120} cheer shirt={C.coral} /><T s={30} f={F.num} a="center">The top spot is open</T><T a="center">Save a match in this period to see it here.</T><Btn kind="go" title="Start match" onPress={() => go('play')} style={{ marginTop: 8, paddingHorizontal: 26 }} /></Card> : tab === 'rec' ? <Records rec={rec} S={S} /> : <>
+  return <Page title={{ rank: 'Ranking', rec: 'Records', mon: 'Monthly report' }[tab]} right={tab !== 'mon' && <Btn icon="share" title="Share" onPress={share} style={{ minHeight: 46 }} />}>
+    <View style={{ gap: 10 }}><Seg opts={[['rank', 'Ranking'], ['rec', 'Records'], ['mon', 'Month']]} value={tab} onChange={setTab} />
+      {tab !== 'mon' && <View style={{ flexDirection: 'row', gap: 6 }}>{RANGES.map(([v, l]) => <Tap key={v} testID={'seg-' + v} selected={v === r} outer={{ flex: 1 }} onPress={() => X.setting({ range: v })} style={{ minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: v === r ? C.coral : C.line, backgroundColor: v === r ? C.coral : '#fff' }}><T s={15} f={F.bold} c={v === r ? '#fff' : C.mut} numberOfLines={1}>{l}</T></Tap>)}</View>}</View>
+    {tab === 'mon' ? <Month who={who} /> : !tb.length ? <Card bg={C.sunL} style={{ alignItems: 'center', gap: 8, paddingTop: 20, paddingBottom: 28 }}><Player size={120} cheer shirt={C.coral} /><T s={30} f={F.num} a="center">The top spot is open</T><T a="center">Save a match in this period to see it here.</T><Btn kind="go" title="Start match" onPress={() => go('play')} style={{ marginTop: 8, paddingHorizontal: 26 }} /></Card> : tab === 'rec' ? <Records rec={rec} S={S} /> : <>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>{pod.map((x, k) => <View key={k} style={{ flex: 1 }}>{x && <Tap onPress={() => who(x.id)} testID="pod" style={{ alignItems: 'center', gap: 5 }}>
         {k === 1 && <Crown size={42} />}<Avatar p={S.players[x.id]} size={k === 1 ? 82 : 62} ring={step[k][0]} /><T f={F.bold} s={17} numberOfLines={1}>{name(x.id)}</T>
         <View style={{ alignSelf: 'stretch', height: step[k][1], backgroundColor: step[k][0], borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><T s={k === 2 ? 28 : 40} f={F.num}>{[2, 1, 3][k]}</T><T s={15} f={F.bold}>{x.w} won</T></View></Tap>}</View>)}</View>
