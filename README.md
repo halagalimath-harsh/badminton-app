@@ -1,8 +1,10 @@
 # Daily Badminton
 
-An iPhone and Android app for a group that plays badminton every day. Live scoring, top performer, rankings, records and match history. Built with Expo (React Native), one codebase for both phones.
+An iPhone and Android app for a group that plays badminton every day. It asks who is coming, rings a morning alarm, marks attendance, starts games, and keeps scores and winners. Built with Expo (React Native), one codebase for both phones.
 
-People create an account with email and password, then start a private group or join one with an invite code. Everyone in the group sees the same players, matches and live score. Scoring keeps working without internet and is sent later.
+People create an account with email and password, then start a private group or join one with a group code. Everyone in the group sees the same players, games and live score.
+
+Each group has one owner. The owner sets the time, manages players, and can change any score or attendance. Members answer, mark who came, play and write scores, and can change a score for one day. The database enforces this (see `supabase/schema.sql`). Scoring keeps working without internet and is sent later.
 
 Shared costs are a record only: no money moves in the app. Requests for a nearby player show a group's name, place and time to people in the same city, never contact details.
 
@@ -18,7 +20,7 @@ This is already set up for the `daily-badminton` project. Follow these steps to 
 2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it.
 3. Open **Authentication > Sign In / Providers > Email** and turn off **Confirm email** until step 6 is done. Supabase's own test email only reaches your project team.
 4. From **Connect** or **API Keys**, copy the project URL and the **publishable** key into `src/config.js`. Both are public by design; the rules in `schema.sql` protect the data. Never put a secret or `service_role` key in this repository.
-5. To see user counts in the app (Me > App users), create your own account in the app, then run this in the SQL Editor with your email:
+5. To see user counts in the app (More > My account), create your own account in the app, then run this in the SQL Editor with your email:
 
    ```sql
    insert into app_admins select id from auth.users where email = 'you@example.com';
@@ -73,7 +75,7 @@ npx eas-cli@latest submit -p ios
 | `src/store.js` | Saved data, sending and receiving scores, suggested matches |
 | `src/cloud.js`, `src/clean.js` | Login, groups, and checks on data from other phones |
 | `supabase/schema.sql` | Database tables and privacy rules |
-| `src/screens/` | Home, Setup, Live, Ranking, Matches, Me, Players, login |
+| `src/screens/` | Today, attendance, winners, games, group, more, login |
 | `src/art.js`, `src/theme.js` | Drawings, icons, colours |
 | `test/` | Rules tests: `npm test` |
 

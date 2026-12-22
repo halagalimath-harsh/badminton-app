@@ -100,7 +100,7 @@ export default function Home({ go, edit, who, openPlan, openAlarm }) {
       {extraDay && !L && real.phase === 'ask' && <Btn title="Finish for today" onPress={() => setForce('')} testID="finish" />}</>;
   }
   return <Page top={head}>{!plan && !few && X.owner && <Card bg="#e6efff" style={[st.row, { gap: 12 }]}><View style={{ flex: 1 }}><T s={20} f={F.head}>When do you play?</T><T s={15}>Set the time to get an alarm.</T></View><Btn kind="blue" title="Set time" onPress={openPlan} testID="setplan" /></Card>}
-    {X.gid && !few && <NearCard go={go} />}
+    {X.gid && <NearCard go={go} />}
     {cupOn && !few && <Tap onPress={() => go('cup')} scale={.98} testID="cupcard"><Card bg={C.sun} style={[st.row, { gap: 14 }]}><Trophy size={46} /><View style={{ flex: 1 }}><T s={20} f={F.head} numberOfLines={1}>{cupOn.name}</T><T s={15}>{(q => `${q.done} of ${q.total} games done`)(cupState(cupOn, S.matches))}</T></View><Icon n="right" size={20} /></Card></Tap>}
     {body}
     {done.length > 0 && <View style={{ gap: 12 }}><H right={<Tap onPress={() => go('history')} style={{ padding: 10, marginRight: -10 }}><T f={F.bold} c={C.coral}>See all</T></Tap>}>Today’s games</H><View />
