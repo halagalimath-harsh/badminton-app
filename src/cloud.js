@@ -19,7 +19,7 @@ export function why(e) {
   if (c === 'email_address_not_authorized' || /not authorized/i.test(m)) return 'The app cannot send email yet. Please tell the person who runs it.';
   if (/rate limit|too many|security purposes/i.test(m)) return 'Too many tries. Wait a few minutes and try again.';
   if (offline(e)) return 'No internet connection. Try again when you are online.';
-  if (/^(No group|You already|Log in)/.test(m)) return m + '.';
+  if (/^(No group|You already|Log in|Only the)/.test(m)) return m + '.';
   return 'Something went wrong. Please try again.';
 }
 export const offline = e => /network|fetch|timeout|abort/i.test(String(e?.message || e?.name || '')) || e?.status === 0 || e?.status >= 500;
@@ -75,6 +75,13 @@ export function CloudProvider({ children }) {
     savePlan: async (g, settings) => { const r = await call(sb.from('groups').update({ settings }).eq('id', g)); if (!r.error) put({ groups: ref.current.groups.map(x => x.id === g ? { ...x, settings } : x) }); return r; },
     needs: async city => { const [a, b, c] = await Promise.all([call(sb.from('needs').select('id,group_id,group_name,city,place,starts_at,day,spots,closed').eq('city', city || '-').eq('closed', false).order('starts_at').limit(30)), ref.current.gid ? call(sb.from('needs').select('id,city,starts_at,day,spots,closed').eq('group_id', ref.current.gid).order('created_at', { ascending: false }).limit(1)) : {}, call(sb.from('replies').select('need_id,user_id,name,status,needs(group_name,place,starts_at,day)').order('created_at', { ascending: false }).limit(60))]); const error = a.error || b.error || c.error; return error ? { error } : { data: { near: a.data, own: b.data?.[0] ?? null, replies: c.data } }; },
     rpc: (f, a) => call(sb.rpc(f, a)),
+    // For the group's owner. The database checks this too.
+    nameGroup: async (g, name) => { const r = await call(sb.from('groups').update({ name }).eq('id', g)); if (!r.error) await refresh(); return r; },
+    people: g => call(sb.rpc('group_people', { g })),
+    removeMember: (g, who) => call(sb.rpc('remove_member', { g, who })),
+    passOwner: async (g, who) => { const r = await call(sb.rpc('pass_owner', { g, who })); if (!r.error) await refresh(); return r; },
+    newCode: async g => { const r = await call(sb.rpc('new_code', { g })); if (!r.error) await refresh(); return r; },
+    deleteGroup: async g => { const r = await call(sb.rpc('delete_group', { g })); if (!r.error) { const groups = ref.current.groups.filter(x => x.id !== g); put({ groups, gid: groups[0]?.id ?? null, link: null }); } return r; },
     pickGroup: gid => put({ gid }), linked: () => put({ link: null }),
     deleteAccount: async () => { const r = await call(sb.rpc('delete_account')); if (!r.error) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); } return r; },
     stats: () => call(sb.rpc('app_stats')),

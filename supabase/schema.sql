@@ -97,7 +97,10 @@ create index if not exists reports_user on public.reports (user_id);
 create table if not exists public.app_admins (user_id uuid primary key references auth.users (id) on delete cascade);
 
 create or replace function public.stamp() returns trigger language plpgsql set search_path = '' as $$
-begin new.updated_at := now(); return new; end $$;
+begin
+  if tg_op = 'UPDATE' and new.group_id <> old.group_id then raise exception 'Rows stay in their group'; end if;
+  new.updated_at := now(); return new;
+end $$;
 do $$ declare t text; begin
   foreach t in array array['players', 'matches', 'live', 'attendance', 'extras'] loop
     execute format('drop trigger if exists stamp on public.%I', t);
@@ -196,7 +199,7 @@ create or replace function public.create_group(group_name text) returns public.g
 declare g public.groups; c text; abc constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 begin
   if auth.uid() is null then raise exception 'Log in first'; end if;
-  if (select count(*) from public.groups where owner = auth.uid()) >= 20 then raise exception 'You already have 20 groups'; end if;
+  if (select count(*) from public.groups where owner = auth.uid()) >= 5 then raise exception 'You already own 5 groups. Delete one first'; end if;
   loop
     c := ''; for i in 0..7 loop c := c || substr(abc, 1 + get_byte(uuid_send(gen_random_uuid()), 0) % 31, 1); end loop;
     begin insert into public.groups (name, code, owner) values (trim(group_name), c, auth.uid()) returning * into g; exit;
@@ -213,14 +216,17 @@ begin
   select * into g from public.groups where code = upper(regexp_replace(invite, '[^A-Za-z0-9]', '', 'g'));
   if g.id is null then perform pg_sleep(0.5); raise exception 'No group has this code'; end if;
   insert into public.members (group_id, user_id) values (g.id, auth.uid()) on conflict do nothing;
+  update public.groups set owner = auth.uid() where id = g.id and owner is null returning * into g;
+  if not found then select * into g from public.groups where code = upper(regexp_replace(invite, '[^A-Za-z0-9]', '', 'g')); end if;
   return g;
 end $$;
 
 create or replace function public.leave_group(g uuid) returns void language sql security definer set search_path = '' as $$
   delete from public.members where group_id = g and user_id = auth.uid() $$;
 
--- Removes the account and login. Matches stay with the group, under the player's name there.
+-- Removes the account and login, and groups nobody else is in. Matches stay with the group, under the player's name there.
 create or replace function public.delete_account() returns void language sql security definer set search_path = '' as $$
+  delete from public.groups g where exists (select 1 from public.members where group_id = g.id and user_id = auth.uid()) and not exists (select 1 from public.members where group_id = g.id and user_id <> auth.uid());
   delete from auth.users where id = auth.uid() $$;
 
 create or replace function public.app_stats() returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -236,6 +242,108 @@ end $$;
 
 revoke execute on function public.stamp(), public.new_user(), public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats(), public.need_group(uuid), public.need_hidden(uuid), public.post_need(uuid, text, timestamptz, date, int), public.close_need(uuid), public.answer_need(uuid, boolean), public.decide_reply(uuid, uuid, boolean), public.report_need(uuid) from public, anon, authenticated;
 grant execute on function public.is_member(uuid), public.create_group(text), public.join_group(text), public.leave_group(uuid), public.delete_account(), public.app_stats(), public.need_group(uuid), public.need_hidden(uuid), public.post_need(uuid, text, timestamptz, date, int), public.close_need(uuid), public.answer_need(uuid, boolean), public.decide_reply(uuid, uuid, boolean), public.report_need(uuid) to authenticated;
+
+-- Owner and member rules. Forbidden changes are quietly ignored, so older app versions keep working and get the right data back.
+alter table public.extras add column if not exists by_user uuid references auth.users (id) on delete set null;
+create or replace function public.is_owner(g uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.groups where id = g and owner = auth.uid()) $$;
+drop policy if exists edit on public.groups;
+create policy edit on public.groups for update to authenticated using (public.is_owner(id)) with check (public.is_owner(id));
+
+create or replace function public.guard_players() returns trigger language plpgsql security definer set search_path = '' as $$
+declare me text := auth.uid()::text; mine boolean;
+begin
+  if me is null or public.is_owner(new.group_id) or not public.is_member(new.group_id) then return new; end if;
+  if tg_op = 'INSERT' then
+    -- For an existing player the update rules below decide.
+    if exists (select 1 from public.players where group_id = new.group_id and id = new.id) or new.data ->> 'u' = me then return new; end if;
+    new.data := (new.data - 'u') || '{"g": true}'; -- members add guests; the owner can make them regular players
+    return new;
+  end if;
+  if old.data ->> 'u' = me and new.data ->> 'u' = me then new.data := new.data || '{"off": false}'; return new; end if;
+  if not old.data ? 'u' and new.data ->> 'u' = me then
+    select exists (select 1 from public.players where group_id = new.group_id and data ->> 'u' = me) into mine;
+    if not mine then new.data := (old.data - 'g') || jsonb_build_object('u', me); return new; end if;
+  end if;
+  if old.data -> 'g' = 'true' and new.data -> 'g' = 'true' and not new.data ? 'u' then return new; end if;
+  return old;
+end $$;
+create or replace function public.guard_matches() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.is_owner(new.group_id) or old.updated_at is null then return new; end if;
+  if to_timestamp((old.data ->> 'ts')::numeric / 1000) > now() - interval '24 hours' then return new; end if;
+  return old;
+end $$;
+create or replace function public.guard_attendance() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.is_owner(new.group_id) or new.day >= (now() at time zone 'utc')::date - 2 then return new; end if;
+  if tg_op = 'UPDATE' then return old; end if;
+  if exists (select 1 from public.attendance where group_id = new.group_id and day = new.day and player_id = new.player_id) then return new; end if;
+  return null;
+end $$;
+create or replace function public.guard_extras() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if tg_op = 'UPDATE' then
+    new.by_user := old.by_user;
+    if public.is_owner(new.group_id) or old.by_user = auth.uid() then return new; end if;
+    return old;
+  end if;
+  new.by_user := auth.uid();
+  if exists (select 1 from public.extras where group_id = new.group_id and id = new.id) or public.is_owner(new.group_id) or new.data ->> 't' is distinct from 'pay' then return new; end if;
+  -- "Paid" may be marked by the person who gave or got the money.
+  if exists (select 1 from public.players where group_id = new.group_id and data ->> 'u' = auth.uid()::text and id in (new.data ->> 'by', new.data -> 'for' ->> 0)) then return new; end if;
+  return null;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['players', 'matches', 'attendance', 'extras'] loop
+    execute format('drop trigger if exists guard on public.%I', t);
+    execute format('create trigger guard before %s on public.%I for each row execute function public.guard_%s()', case when t = 'matches' then 'update' else 'insert or update' end, t, t);
+  end loop; end $$;
+
+-- A group always has an owner. When the owner leaves, the longest member takes over.
+-- An empty group is kept, so that someone who left by mistake can come back with the code.
+-- Someone who left is no longer in the list of players. Their matches stay.
+create or replace function public.next_owner() returns trigger language plpgsql security definer set search_path = '' as $$
+declare n uuid;
+begin
+  select user_id into n from public.members where group_id = old.group_id order by joined_at, user_id limit 1;
+  update public.groups set owner = n where id = old.group_id and (owner is null or owner = old.user_id);
+  update public.players set data = data || '{"off": true}' where group_id = old.group_id and data ->> 'u' = old.user_id::text;
+  return null;
+end $$;
+drop trigger if exists next_owner on public.members;
+create trigger next_owner after delete on public.members for each row execute function public.next_owner();
+
+create or replace function public.group_people(g uuid) returns table (user_id uuid, name text, is_owner boolean, joined_at timestamptz) language sql stable security definer set search_path = '' as $$
+  select m.user_id, p.name, m.user_id = x.owner, m.joined_at from public.members m join public.groups x on x.id = m.group_id join public.profiles p on p.id = m.user_id
+  where m.group_id = g and public.is_member(g) order by m.user_id = x.owner desc, m.joined_at $$;
+create or replace function public.remove_member(g uuid, who uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner(g) or who = auth.uid() then raise exception 'Only the group owner can do this'; end if;
+  delete from public.members where group_id = g and user_id = who;
+end $$;
+create or replace function public.pass_owner(g uuid, who uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner(g) or not exists (select 1 from public.members where group_id = g and user_id = who) then raise exception 'Only the group owner can do this'; end if;
+  update public.groups set owner = who where id = g;
+end $$;
+create or replace function public.new_code(g uuid) returns text language plpgsql security definer set search_path = '' as $$
+declare c text; abc constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+  if not public.is_owner(g) then raise exception 'Only the group owner can do this'; end if;
+  loop
+    c := ''; for i in 0..7 loop c := c || substr(abc, 1 + get_byte(uuid_send(gen_random_uuid()), 0) % 31, 1); end loop;
+    begin update public.groups set code = c where id = g; return c; exception when unique_violation then null; end;
+  end loop;
+end $$;
+create or replace function public.delete_group(g uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner(g) then raise exception 'Only the group owner can do this'; end if;
+  delete from public.groups where id = g;
+end $$;
+revoke execute on function public.is_owner(uuid), public.guard_players(), public.guard_matches(), public.guard_attendance(), public.guard_extras(), public.next_owner(), public.group_people(uuid), public.remove_member(uuid, uuid), public.pass_owner(uuid, uuid), public.new_code(uuid), public.delete_group(uuid) from public, anon, authenticated;
+grant execute on function public.is_owner(uuid), public.group_people(uuid), public.remove_member(uuid, uuid), public.pass_owner(uuid, uuid), public.new_code(uuid), public.delete_group(uuid) to authenticated;
 
 -- Live updates to every phone in the group.
 do $$ declare t text; begin

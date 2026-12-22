@@ -16,9 +16,10 @@ import { CloudProvider, useCloud } from './src/cloud';
 import Home, { answer } from './src/screens/Home';
 import Setup from './src/screens/Setup';
 import Live from './src/screens/Live';
-import Ranking from './src/screens/Ranking';
+import Winners, { Records } from './src/screens/Ranking';
+import Month from './src/screens/Month';
+import Time from './src/screens/Time';
 import History from './src/screens/History';
-import Players from './src/screens/Players';
 import Costs from './src/screens/Costs';
 import Cup from './src/screens/Cup';
 import Nearby from './src/screens/Nearby';
@@ -27,13 +28,13 @@ import AlarmSheet, { Ringing, answersOf } from './src/screens/Alarm';
 import { PlanSheet } from './src/screens/Plan';
 import { allowed, onAnswer, reschedule } from './src/alarm';
 import { moment } from './src/plan';
-import Me from './src/screens/Me';
+import More, { Account } from './src/screens/Me';
 import Auth from './src/screens/Auth';
-import { GroupGate, LinkMe } from './src/screens/Groups';
+import { GroupGate, GroupPage, LinkMe } from './src/screens/Groups';
 import { EditMatch, Profile } from './src/screens/Sheets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-const TABS = [['home', 'Today', 'home'], ['ranking', 'Ranking', 'rank'], ['history', 'Matches', 'hist'], ['me', 'Me', 'me']];
+const TABS = [['home', 'Today', 'home'], ['days', 'Attendance', 'cal'], ['ranking', 'Winners', 'rank'], ['history', 'Games', 'hist'], ['me', 'More', 'more']];
 const Wait = ({ children }) => <Bg style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: 30 }}><Shuttle size={90} />{children}</Bg>;
 
 const late = { now: null };
@@ -51,18 +52,18 @@ const loaded = !!X.S, has = !!X.plan;
   // An answer tapped on the notification may belong to another group: open that group first, then save it.
   useEffect(() => { if (!loaded) return; return onAnswer((gid, day, yes) => { late.now = { gid, day, yes }; if (gid && gid !== X.gid && c.groups?.some(g => g.id === gid)) c.pickGroup(gid); else setTap(n => n + 1); }); }, [loaded]);
   useEffect(() => { const p = late.now; if (!loaded || !p || p.gid !== X.gid) return; setV('home'); if (p.yes === null) late.now = null; else if (X.me) { late.now = null; answer(X, p.day, p.yes); } }, [loaded, X.me, tap]);
-  useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go('home'); return true; }); return () => b.remove(); }, [v]);
+  useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go(['group', 'account', 'time', 'records', 'costs', 'cup', 'nearby'].includes(v) ? 'me' : 'home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
   if (!X.S) return <Wait />;
-  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'add', 'live', 'players', 'warmup', 'costs', 'cup', 'nearby'].includes(view), over = view === 'home';
+  const view = v === 'live' && !X.S.live ? 'home' : v, full = ['setup', 'add', 'live', 'group', 'account', 'time', 'records', 'warmup', 'costs', 'cup', 'nearby'].includes(view), over = view === 'home';
   const linking = X.gid && !X.me && (link || c.link?.gid === X.gid), n = X.gid ? X.waiting() : 0;
   const note = X.net === 'lost' ? 'You are no longer in this group.' : X.net === 'off' ? (n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} will be sent later.` : 'Offline. Showing saved scores.') : '';
   return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style={over ? 'light' : 'dark'} />
-    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup key="s" go={go} /> : view === 'add' ? <Setup key="a" go={go} past /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : ['ranking', 'month', 'time'].includes(view) ? <Ranking key={view} who={setPl} go={go} first={{ month: 'mon', time: 'time' }[view] ?? 'rank'} openPlan={() => setPlan(true)} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'players' ? <Players who={setPl} go={go} /> : <Me go={go} who={setPl} link={() => setLink(true)} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} />}</View>
+    <View style={{ flex: 1 }}>{view === 'setup' ? <Setup key="s" go={go} /> : view === 'add' ? <Setup key="a" go={go} past /> : view === 'live' ? <Live go={go} /> : view === 'home' ? <Home go={go} edit={setEd} who={setPl} openPlan={() => setPlan(true)} openAlarm={() => setBell(true)} /> : view === 'warmup' ? <Warmup go={go} /> : view === 'costs' ? <Costs go={go} /> : view === 'cup' ? <Cup go={go} /> : view === 'nearby' ? <Nearby go={go} /> : view === 'days' ? <Month who={setPl} /> : view === 'time' ? <Time go={go} openPlan={() => setPlan(true)} /> : view === 'ranking' ? <Winners who={setPl} go={go} /> : view === 'records' ? <Records go={go} /> : view === 'history' ? <History edit={setEd} go={go} /> : view === 'group' ? <GroupPage key={X.gid} go={go} who={setPl} openPlan={() => setPlan(true)} /> : view === 'account' ? <Account go={go} who={setPl} link={() => setLink(true)} /> : <More go={go} openAlarm={() => setBell(true)} />}</View>
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>
-        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking')} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking') ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={13} f={F.bold} c={view === t[0] || (['month', 'time'].includes(view) && t[0] === 'ranking') ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
+        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0]} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Icon n={t[2]} color={view === t[0] ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /><T s={12} f={F.bold} maxFontSizeMultiplier={1.1} c={view === t[0] ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
       </View></View>}
     <Sheet open={!!ed} onClose={() => setEd(null)}>{ed && <EditMatch key={ed.id} m={ed} close={() => setEd(null)} />}</Sheet>
     <Sheet open={!!pl} onClose={() => setPl(null)}>{pl && <Profile key={pl} id={pl} close={() => setPl(null)} />}</Sheet>

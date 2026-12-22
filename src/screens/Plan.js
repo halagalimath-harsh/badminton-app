@@ -17,8 +17,7 @@ export function PlanFields({ p, set, more }) {
     <Step id="end" label="Ends" value={clock(p.end)} onMinus={() => len > 30 && mv('end', -15)} onPlus={() => len < 360 && mv('end', 15)} />
     <View style={{ gap: 8 }}><T f={F.bold}>Days</T><View style={{ flexDirection: 'row', gap: 5 }}>{[1, 2, 3, 4, 5, 6, 0].map(d => { const on = p.days.includes(d); return <Tap key={d} selected={on} label={DAY[d]} testID={'day' + d} outer={{ flex: 1 }} onPress={() => { const x = on ? p.days.filter(k => k !== d) : [...p.days, d].sort(); if (x.length) set({ ...p, days: x }); }} style={{ minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : C.soft }}><T s={14} f={F.bold} c={on ? '#fff' : C.mut}>{DAY[d]}</T></Tap>; })}</View></View>
     <Field label="Place (optional)" value={p.place} onChangeText={place => set({ ...p, place })} testID="place" maxLength={40} autoCapitalize="words" />
-    {more && <><View style={{ gap: 6 }}><T f={F.bold}>Points in a game</T><Seg opts={[[11, '11'], [15, '15'], [21, '21']]} value={p.target} onChange={target => set({ ...p, target })} /></View>
-      <View style={{ gap: 6 }}><T f={F.bold}>After a game</T><Seg opts={[['fair', 'Fair turns'], ['win', 'Winners stay']]} value={p.rot} onChange={rot => set({ ...p, rot })} /><T s={14} c={C.mut}>{p.rot === 'fair' ? 'Whoever has waited longest plays next.' : 'The winning pair stays on, for three games at most.'}</T></View></>}
+    {more && <><View style={{ gap: 6 }}><T f={F.bold}>Who plays the next game?</T><Seg opts={[['fair', 'Take turns'], ['win', 'Winners stay']]} value={p.rot} onChange={rot => set({ ...p, rot })} /><T s={14} c={C.mut}>{p.rot === 'fair' ? 'The person who waited longest plays next.' : 'The winners play again, up to three games.'}</T></View></>}
   </View>;
 }
 export function PlanSheet({ open, onClose }) {

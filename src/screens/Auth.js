@@ -38,7 +38,7 @@ export default function Auth() {
   }[m];
   const msg = <>{!!er && <View style={{ backgroundColor: '#ffe4df', borderRadius: 16, padding: 14 }}><T f={F.bold} c="#a82416" accessibilityLiveRegion="assertive" testID="err">{er}</T></View>}{!!ok && <T c={C.mint} f={F.bold}>{ok}</T>}</>;
   if (m === 'welcome') return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="light" /><ScrollView contentContainerStyle={{ flexGrow: 1 }}><Hero h={Math.min(height * .5, 430)} /><View style={{ flex: 1, justifyContent: 'space-between', gap: 20, padding: 24, paddingBottom: i.bottom + 24, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-    <View style={{ gap: 8 }}><T s={46} f={F.num} a="center">Daily Badminton</T><T s={18} c={C.mut} a="center">Keep score, see who serves next, and find out who is really the best in your group.</T></View>
+    <View style={{ gap: 8 }}><T s={46} f={F.num} a="center">Daily Badminton</T><T s={18} c={C.mut} a="center">Scores, alarm and attendance for your daily badminton group.</T></View>
     <View style={{ gap: 10 }}><Btn kind="go" title="Create account" onPress={() => go('signup')} testID="tosignup" /><Btn title="Log in" onPress={() => go('login')} testID="tologin" /></View></View></ScrollView></View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="dark" /><View style={{ width: '100%', maxWidth: 520, alignSelf: 'center', flex: 1 }}><Head title={P[0]} onBack={() => { c.setRecover(false); go(m === 'login' || m === 'signup' ? 'welcome' : 'login'); }} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 16, paddingBottom: i.bottom + 30 }}>{msg}{P[1]}</ScrollView></View></KeyboardAvoidingView>;
 }

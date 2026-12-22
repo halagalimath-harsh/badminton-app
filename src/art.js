@@ -54,6 +54,8 @@ export function Trophy({ size = 64 }) {
 export const Crown = ({ size = 30 }) => <Svg width={size} height={size * .7} viewBox="0 0 60 42"><Path d="M5 36 L2 10 L17 21 L30 3 L43 21 L58 10 L55 36 Z" fill="#ffd35c" stroke="#d97a12" strokeWidth="2.500" strokeLinejoin="round" /><Circle cx="30" cy="27" r="4" fill="#e8324f" /></Svg>;
 
 const I = {
+  play: 'M8 5.500v13l10.500-6.500z',
+  cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M8.500 15.500l2.500 2.500 4.500-4.500', more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   home: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z', rank: 'M4 20v-7h5v7M9 20V5h6v15M15 20v-10h5v10M2 20h20', hist: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',
   people: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 2.600 4 5.500',
   bell: 'M12 22a9 8.500 0 1 0 0-17 9 8.500 0 0 0 0 17M12 9v5l3 2M4 3 1.500 5.500M20 3l2.500 2.500', wallet: 'M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3M16 13.500h2', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', redo: 'M15 7h5V2M20 7c-3-3-8-4-12-1-5 4-5 11 0 14 3 2 7 1 9-1', undo: 'M9 7H4V2M4 7c3-3 8-4 12-1 5 4 5 11 0 14-3 2-7 1-9-1', close: 'M6 6l12 12M18 6 6 18', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',

@@ -83,7 +83,7 @@ const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 export function StoreProvider({ gid = null, children }) {
-  const { user, group } = useCloud(), P = box(gid);
+  const { user, group, refresh } = useCloud(), P = box(gid);
   const [S, setS] = useState(null), [msg, setMsg] = useState(null), [err, setErr] = useState(''), [net, setNet] = useState('ok'), [fresh, setFresh] = useState(false);
   const ref = useRef(null), q = useRef(Promise.resolve()), t = useRef(), out = useRef({}), cur = useRef(null), busy = useRef(false), dead = useRef(false), cloud = useRef({});
   const toast = (text, undo) => { clearTimeout(t.current); setMsg({ text, undo }); t.current = setTimeout(() => setMsg(null), undo ? 7000 : 3000); };
@@ -117,7 +117,7 @@ export function StoreProvider({ gid = null, children }) {
       if (live && !('live' in wait)) { const L = cleanLive(live.data); if (JSON.stringify(L) !== JSON.stringify(prev.live)) next.live = L; }
       const as = att.filter(x => !((`a:${x.day}:${x.player_id}`) in wait)).map(x => [x.day, x.player_id, cleanAtt(x)]).filter(([d, i, x]) => JSON.stringify(x) !== JSON.stringify(prev.att[d]?.[i]));
       if (as.length) { next.att = { ...prev.att }; for (const [d, i, x] of as) next.att[d] = { ...next.att[d], [i]: x }; }
-      const xs = extra.filter(x => !(('x:' + x.id) in wait)).map(x => [x.id, x.deleted ? null : cleanExtra(x.data)]).filter(([i, x]) => JSON.stringify(x ?? undefined) !== JSON.stringify(prev.extra[i]));
+      const xs = extra.filter(x => !(('x:' + x.id) in wait)).map(x => [x.id, x.deleted ? null : (q => q && x.by_user ? { ...q, u: x.by_user } : q)(cleanExtra(x.data))]).filter(([i, x]) => JSON.stringify(x ?? undefined) !== JSON.stringify(prev.extra[i]));
       if (xs.length) { next.extra = { ...prev.extra }; for (const [i, x] of xs) if (x) next.extra[i] = x; else delete next.extra[i]; }
       if (next.extra !== prev.extra || next.att !== prev.att || next.players !== prev.players || next.matches !== prev.matches || next.live !== prev.live) keep(prev, next);
     };
@@ -127,8 +127,10 @@ export function StoreProvider({ gid = null, children }) {
       const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at').eq('group_id', gid).gte('day', keyOf(y)).order('day', { ascending: false }).limit(1000)]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
       let from = cur.current ? new Date(+new Date(cur.current) - 120000).toISOString() : '1970-01-01T00:00:00Z', all = [];
       for (let i = 0; ; i += 1000) { const r = await g('matches').gte('updated_at', from).order('updated_at').order('id').range(i, i + 999); if (r.error) throw r.error; all = all.concat(r.data); if (r.data.length < 1000) break; }
-      let ex = []; for (let i = 0; ; i += 1000) { const r = await sb.from('extras').select('id,data,deleted').eq('group_id', gid).order('id').range(i, i + 999); if (r.error) throw r.error; ex = ex.concat(r.data); if (r.data.length < 1000) break; }
+      let ex = []; for (let i = 0; ; i += 1000) { const r = await sb.from('extras').select('id,data,deleted,by_user').eq('group_id', gid).order('id').range(i, i + 999); if (r.error) throw r.error; ex = ex.concat(r.data); if (r.data.length < 1000) break; }
       if (dead.current) return;
+      // Nothing comes back for someone who was taken out of the group.
+      if (!p.data.length && Object.keys(ref.current.players).length && !Object.keys(out.current).length) refresh?.();
       if (all.length) cur.current = all[all.length - 1].updated_at;
       take(p.data, all, l.data ?? { data: null }, w.data, ex); setFresh(true);
     };
@@ -147,7 +149,7 @@ export function StoreProvider({ gid = null, children }) {
         setNet('ok');
       } catch (e) {
         const lost = e?.code === '42501';
-        setNet(lost ? 'lost' : 'off'); if (!lost) retry = setTimeout(push, 6000);
+        setNet(lost ? 'lost' : 'off'); if (lost) refresh?.(); if (!lost) retry = setTimeout(push, 6000);
       } finally { busy.current = false; }
     };
     let last = 0;
@@ -180,7 +182,10 @@ export function StoreProvider({ gid = null, children }) {
       active: Object.entries(S.players).filter(([, p]) => !p.off).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name)),
       conf: (gid ? group?.settings : S.set.plan) || {}, cur: CUR.includes((gid ? group?.settings : S.set.plan)?.cur) ? (gid ? group.settings : S.set.plan).cur : '₹',
       costs: Object.entries(S.extra).filter(([, x]) => x.k === 'cost').map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts), cups: Object.entries(S.extra).filter(([, x]) => x.k === 'cup').map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts),
-      putExtra: (id, x) => change(s => ({ extra: { ...s.extra, [id]: x } })), delExtra: id => change(s => { const { [id]: _, ...extra } = s.extra; return { extra }; }),
+      // What this person may change. The database has the same rules.
+      owner: !gid || group?.owner === user?.id, boss: Object.values(S.players).find(p => p.u && p.u === group?.owner && !p.off)?.name ?? 'the group owner',
+      canMatch: m => !gid || group?.owner === user?.id || m.ts > Date.now() - 864e5, canDay: d => !gid || group?.owner === user?.id || d >= dayOf(Date.now() - 864e5), canExtra: x => !gid || group?.owner === user?.id || (!!x?.u && x.u === user?.id),
+      putExtra: (id, x) => change(s => ({ extra: { ...s.extra, [id]: user && !x.u ? { ...x, u: user.id } : x } })), delExtra: id => change(s => { const { [id]: _, ...extra } = s.extra; return { extra }; }),
       plan: cleanPlan(gid ? group?.settings : S.set.plan), att: d => S.att[d] ?? {},
       mark: (d, i, o) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], [i]: { c: null, h: null, ...s.att[d]?.[i], ...o } } } })),
       cameMany: (d, ids) => change(s => ({ att: { ...s.att, [d]: { ...s.att[d], ...Object.fromEntries(ids.filter(i => !s.att[d]?.[i]?.h).map(i => [i, { c: null, ...s.att[d]?.[i], h: noTime(d) }])) } } })),
@@ -196,6 +201,7 @@ export function StoreProvider({ gid = null, children }) {
 }
 
 export function addNames(st, text, guest, day) {
+  guest = guest || !st.owner; // members add guests, the owner adds regular players
   const have = new Set(Object.values(st.S.players).map(p => p.name.toLowerCase())), add = {}, skip = [], back = [];
   let n = Object.keys(st.S.players).length;
   for (const x of text.split(/[,\n]/).map(s => s.trim().slice(0, 18)).filter(Boolean)) {

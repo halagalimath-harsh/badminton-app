@@ -51,19 +51,19 @@ function split(ids,r){ // most even teams
 // Records as plain sentences. team(ids) turns player ids into names.
 export function records(ms, day, team) {
   if (!ms.length) return { people: [], games: [] };
-  const people = [], games = [], T = table(ms), n = (x, w, q) => x + ' ' + (x === 1 ? w : q), M = x => n(x, 'match', 'matches');
-  const most = T[0]; if (most.w) people.push({ k: 'star', t: 'Most matches won', ids: [most.id], s: `${team([most.id])} won ${most.w} of ${M(most.n)}` });
+  const people = [], games = [], T = table(ms), n = (x, w, q) => x + ' ' + (x === 1 ? w : q), M = x => n(x, 'game', 'games');
+  const most = T[0]; if (most.w) people.push({ k: 'star', t: 'Most games won', ids: [most.id], s: `${team([most.id])} won ${most.w} of ${M(most.n)}` });
   const rate = T.filter(x => x.n >= 5).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0];
-  if (rate) people.push({ k: 'run', t: 'Best win rate', ids: [rate.id], s: `${team([rate.id])} wins ${Math.round(100 * rate.w / rate.n)}% of matches`, why: 'Only players with 5 matches or more' });
+  if (rate) people.push({ k: 'run', t: 'Wins most often', ids: [rate.id], s: `${team([rate.id])} wins ${Math.round(100 * rate.w / rate.n)} of 100 games`, why: 'Only players with 5 games or more' });
   const D = {}; for (const m of ms) for (const i of [...m.a, ...m.b]) (D[i] ??= new Set()).add(day(m.ts));
   const reg = Object.entries(D).sort((a, b) => b[1].size - a[1].size)[0];
-  if (reg[1].size > 1) people.push({ k: 'sun', t: 'Most regular', ids: [reg[0]], s: `${team([reg[0]])} played on ${reg[1].size} days` });
+  if (reg[1].size > 1) people.push({ k: 'sun', t: 'Comes most often', ids: [reg[0]], s: `${team([reg[0]])} played on ${reg[1].size} days` });
   const st = T.map(x => [streak(x.form).best, x.id]).sort((a, b) => b[0] - a[0])[0];
-  if (st[0] > 1) people.push({ k: 'fire', t: 'Longest winning streak', ids: [st[1]], s: `${team([st[1]])} won ${st[0]} matches in a row` });
+  if (st[0] > 1) people.push({ k: 'fire', t: 'Most wins in a row', ids: [st[1]], s: `${team([st[1]])} won ${st[0]} games in a row` });
   const p = pairs(ms).filter(x => x.n >= 3 && x.w).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0];
-  if (p) people.push({ k: 'pair', t: 'Best partners', ids: p.ids, s: `${team(p.ids)} won ${p.w} of ${M(p.n)} together`, why: 'Only pairs with 3 matches or more' });
+  if (p) people.push({ k: 'pair', t: 'Best partners', ids: p.ids, s: `${team(p.ids)} won ${p.w} of ${M(p.n)} together`, why: 'Only pairs with 3 games or more' });
   const sh = Object.entries(shots(ms)).sort((a, b) => b[1] - a[1])[0];
-  if (sh) people.push({ k: 'bolt', t: 'Most winning shots', ids: [sh[0]], s: `${team([sh[0]])} finished ${n(sh[1], 'rally', 'rallies')} with a winning shot`, why: 'Counted when you tap who hit the winning shot' });
+  if (sh) people.push({ k: 'bolt', t: 'Most winning shots', ids: [sh[0]], s: `${team([sh[0]])} hit ${n(sh[1], 'winning shot', 'winning shots')}`, why: 'Counted when you tap who hit the winning shot' });
   let hi, big, close, back = { d: 0 }, run = { n: 0 };
   for (const m of ms) for (const g of m.games) {
     const aw = g.a > g.b, x = { m, h: Math.max(g.a, g.b), l: Math.min(g.a, g.b), w: aw ? m.a : m.b, v: aw ? m.b : m.a }; x.d = x.h - x.l;
@@ -74,11 +74,11 @@ export function records(ms, day, team) {
     for (const r of (g.log || '').match(/A+|B+/g) || []) if (r.length > run.n) run = { n: r.length, w: r[0] === 'A' ? m.a : m.b, v: r[0] === 'A' ? m.b : m.a, m };
   }
   const vs = x => `${team(x.w)} beat ${team(x.v)} ${x.h}–${x.l}`;
-  if (back.d >= 3) games.push({ k: 'run', t: 'Best comeback', ids: back.w, s: `${team(back.w)} ${back.w.length > 1 ? 'were' : 'was'} ${back.at} down and still won ${back.h}–${back.l}`, m: back.m });
+  if (back.d >= 3) games.push({ k: 'run', t: 'Best fight back', ids: back.w, s: `${team(back.w)} ${back.w.length > 1 ? 'were' : 'was'} ${back.at} down and still won ${back.h}–${back.l}`, m: back.m });
   if (big !== close) games.push({ k: 'clock', t: 'Closest game', ids: close.w, s: vs(close), m: close.m });
   games.push({ k: 'bolt', t: 'Biggest win', ids: big.w, s: vs(big) + `, by ${n(big.d, 'point', 'points')}`, m: big.m });
   if (run.n > 2) games.push({ k: 'fire', t: 'Most points in a row', ids: run.w, s: `${team(run.w)} won ${run.n} points in a row against ${team(run.v)}`, m: run.m });
-  games.push({ k: 'star', t: 'Highest team score', ids: hi.w, s: `${team(hi.w)} scored ${hi.h} in one game, against ${team(hi.v)}`, why: 'The whole team’s points, whoever was serving', m: hi.m });
+  games.push({ k: 'star', t: 'Highest score', ids: hi.w, s: `${team(hi.w)} scored ${hi.h} in one game, against ${team(hi.v)}`, why: 'The whole team’s points, whoever was serving', m: hi.m });
   return { people, games: games.map(({ m, ...r }) => ({ ...r, day: day(m.ts) })) };
 }
 // One month. key is "2026-12". here: {player: days marked as present}, when it is known.

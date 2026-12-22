@@ -1,10 +1,10 @@
 // The group's playing plan, and who plays next. Pure functions, tested in test/plan.test.mjs.
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/, pad = n => String(n).padStart(2, '0');
-export const NEW_PLAN = { place: '', start: '06:30', end: '07:30', days: [0, 1, 2, 3, 4, 5, 6], target: 15, rot: 'fair' };
+export const NEW_PLAN = { place: '', start: '06:30', end: '07:30', days: [0, 1, 2, 3, 4, 5, 6], target: 21, rot: 'fair' };
 export function cleanPlan(p) {
   if (!p || !HM.test(p.start) || !HM.test(p.end) || p.start === p.end) return null;
   const days = Array.isArray(p.days) ? [...new Set(p.days)].filter(d => Number.isInteger(d) && d >= 0 && d < 7).sort() : [];
-  return { place: String(p.place || '').slice(0, 40), start: p.start, end: p.end, days: days.length ? days : NEW_PLAN.days, target: [11, 15, 21].includes(p.target) ? p.target : 15, rot: p.rot === 'win' ? 'win' : 'fair' };
+  return { place: String(p.place || '').slice(0, 40), start: p.start, end: p.end, days: days.length ? days : NEW_PLAN.days, target: 21, rot: p.rot === 'win' ? 'win' : 'fair' };
 }
 export const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
 export const addMin = (t, d) => { const m = (mins(t) + d + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
@@ -24,9 +24,6 @@ export function moment(plan, now = new Date()) {
   }
 }
 export const nextDays = (plan, now, n) => { const o = []; for (let i = 0; i < 60 && o.length < n; i++) { const d = plus(now, i); if (plan.days.includes(d.getDay()) && at(keyOf(d), plan.start) > now) o.push(keyOf(d)); } return o; };
-
-// Points for the next game that still fit. Rough guides: 21 points about 14 minutes, 15 about 10, 11 about 7.
-export const fitTarget = (target, left) => left === null || left === undefined ? target : left >= 14 ? target : left >= 10 ? Math.min(target, 15) : 11;
 
 const avg = (ids, r) => ids.reduce((n, i) => n + (r[i] ?? 1000), 0) / ids.length;
 const won = m => m.games.filter(g => g.a > g.b).length * 2 > m.games.length ? m.a : m.b;
