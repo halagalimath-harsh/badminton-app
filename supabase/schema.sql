@@ -42,13 +42,25 @@ create table if not exists public.live (
   data jsonb check (data is null or pg_column_size(data) < 8000),
   updated_at timestamptz not null default now()
 );
+-- Each group sets its own place, days and times.
+alter table public.groups add column if not exists settings jsonb check (settings is null or pg_column_size(settings) < 1000);
+-- Who is coming on a day, and when they arrived.
+create table if not exists public.attendance (
+  group_id uuid not null references public.groups (id) on delete cascade,
+  day date not null,
+  player_id text not null check (char_length(player_id) <= 40),
+  coming boolean,
+  here_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (group_id, day, player_id)
+);
 -- People who may see the user counts in the app. Only you can add rows, here in Supabase.
 create table if not exists public.app_admins (user_id uuid primary key references auth.users (id) on delete cascade);
 
 create or replace function public.stamp() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at := now(); return new; end $$;
 do $$ declare t text; begin
-  foreach t in array array['players', 'matches', 'live'] loop
+  foreach t in array array['players', 'matches', 'live', 'attendance'] loop
     execute format('drop trigger if exists stamp on public.%I', t);
     execute format('create trigger stamp before insert or update on public.%I for each row execute function public.stamp()', t);
   end loop; end $$;
@@ -72,21 +84,25 @@ alter table public.members enable row level security;
 alter table public.players enable row level security;
 alter table public.matches enable row level security;
 alter table public.live enable row level security;
+alter table public.attendance enable row level security;
 alter table public.app_admins enable row level security;
 
-revoke all on public.profiles, public.groups, public.members, public.players, public.matches, public.live, public.app_admins from anon, authenticated;
+revoke all on public.profiles, public.groups, public.members, public.players, public.matches, public.live, public.attendance, public.app_admins from anon, authenticated;
 grant select on public.profiles, public.groups, public.members to authenticated;
 grant update (name, last_seen) on public.profiles to authenticated;
-grant select, insert, update on public.players, public.matches, public.live to authenticated;
+grant update (name, settings) on public.groups to authenticated;
+grant select, insert, update on public.players, public.matches, public.live, public.attendance to authenticated;
 
 do $$ declare t text; begin
   drop policy if exists own on public.profiles;
   create policy own on public.profiles for all to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
   drop policy if exists mine on public.groups;
   create policy mine on public.groups for select to authenticated using (public.is_member(id));
+  drop policy if exists edit on public.groups;
+  create policy edit on public.groups for update to authenticated using (public.is_member(id)) with check (public.is_member(id));
   drop policy if exists mine on public.members;
   create policy mine on public.members for select to authenticated using (public.is_member(group_id));
-  foreach t in array array['players', 'matches', 'live'] loop
+  foreach t in array array['players', 'matches', 'live', 'attendance'] loop
     execute format('drop policy if exists mine on public.%I', t);
     execute format('create policy mine on public.%I for all to authenticated using (public.is_member(group_id)) with check (public.is_member(group_id))', t);
   end loop; end $$;
@@ -139,7 +155,7 @@ grant execute on function public.is_member(uuid), public.create_group(text), pub
 -- Live updates to every phone in the group.
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['players', 'matches', 'live'] loop
+    foreach t in array array['players', 'matches', 'live', 'attendance'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t); end if;
     end loop; end if; end $$;

@@ -17,3 +17,4 @@ test('serve correction', () => {
 });
 test('winning shots', () => assert.deepEqual(R.shots([{ a: ['p', 'q'], b: ['r', 's'], games: [{ a: 2, b: 2, log: 'ABAB', sh: '12e1' }] }]), { p: 1, s: 1, r: 1 }));
 test('comeback record', () => { const m = { ts: 1, a: ['p'], b: ['q'], games: [{ a: 11, b: 6, log: 'BBBBBB' + 'A'.repeat(11) }] }; const r = R.records([m], String, i => i.join()); assert.match(r.games[0].s, /^p was 0–6 down and still won 11–6/); });
+test('winner points from loser points', () => assert.deepEqual([[9, 15], [13, 15], [14, 15], [19, 15], [20, 15], [20, 21], [29, 21]].map(x => R.winPoints(...x)), [15, 15, 16, 21, 21, 22, 30]));

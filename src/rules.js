@@ -1,6 +1,8 @@
 // ---------- Badminton rules and statistics (pure functions) ----------
 const CAP={21:30,15:21,11:15}, other=s=>s==='A'?'B':'A';
 function over(a,b,t){const h=Math.max(a,b);return h>=t&&(Math.abs(a-b)>=2||h>=CAP[t])}
+// The winner's points, from the loser's points and the game length.
+function winPoints(lost, t) { return lost <= t - 2 ? t : Math.min(CAP[t], lost + 2); }
 // Replays a rally log such as "AABAB". Position 0 = right service court, 1 = left.
 // fix = corrections made during play: from point n on, use this server and these positions.
 function replay(log, first, A, B, t, fix = []) {
@@ -53,6 +55,9 @@ export function records(ms, day, team) {
   const most = T[0]; if (most.w) people.push({ k: 'star', t: 'Most matches won', ids: [most.id], s: `${team([most.id])} won ${most.w} of ${M(most.n)}` });
   const rate = T.filter(x => x.n >= 5).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0];
   if (rate) people.push({ k: 'run', t: 'Best win rate', ids: [rate.id], s: `${team([rate.id])} wins ${Math.round(100 * rate.w / rate.n)}% of matches`, why: 'Only players with 5 matches or more' });
+  const D = {}; for (const m of ms) for (const i of [...m.a, ...m.b]) (D[i] ??= new Set()).add(day(m.ts));
+  const reg = Object.entries(D).sort((a, b) => b[1].size - a[1].size)[0];
+  if (reg[1].size > 1) people.push({ k: 'sun', t: 'Most regular', ids: [reg[0]], s: `${team([reg[0]])} played on ${reg[1].size} days` });
   const st = T.map(x => [streak(x.form).best, x.id]).sort((a, b) => b[0] - a[0])[0];
   if (st[0] > 1) people.push({ k: 'fire', t: 'Longest winning streak', ids: [st[1]], s: `${team([st[1]])} won ${st[0]} matches in a row` });
   const p = pairs(ms).filter(x => x.n >= 3 && x.w).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0];
@@ -76,4 +81,4 @@ export function records(ms, day, team) {
   games.push({ k: 'star', t: 'Highest team score', ids: hi.w, s: `${team(hi.w)} scored ${hi.h} in one game, against ${team(hi.v)}`, why: 'The whole team’s points, whoever was serving', m: hi.m });
   return { people, games: games.map(({ m, ...r }) => ({ ...r, day: day(m.ts) })) };
 }
-export { serving, serveFix, shots, CAP, other, over, replay, liveState, winner, exp as winChance, avg, ratings, table, streak, pairs, split };
+export { winPoints, serving, serveFix, shots, CAP, other, over, replay, liveState, winner, exp as winChance, avg, ratings, table, streak, pairs, split };

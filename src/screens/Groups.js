@@ -7,12 +7,15 @@ import { Avatar, Btn, Field, Seg, Sheet, T, Tap, st } from '../ui';
 import { localData, plural, uid, useStore } from '../store';
 import { useCloud } from '../cloud';
 import { Hero } from './Auth';
+import { PlanFields } from './Plan';
+import { NEW_PLAN, cleanPlan } from '../plan';
 
 export function GroupForm({ onDone }) {
-  const c = useCloud(), [t, setT] = useState('new'), [v, setV] = useState(''), [er, setE] = useState(''), [busy, setB] = useState(false);
-  const go = async () => { if (busy) return; const x = v.trim(); if (!x) return setE(t === 'new' ? 'Give your group a name.' : 'Enter the code your friend sent you.'); setE(''); setB(true); const r = await (t === 'new' ? c.createGroup(x) : c.joinGroup(x)); setB(false); if (r.error) setE(r.error); else onDone?.(); };
+  const c = useCloud(), [t, setT] = useState('new'), [v, setV] = useState(''), [er, setE] = useState(''), [busy, setB] = useState(false), [p, setP] = useState(NEW_PLAN);
+  const go = async () => { if (busy) return; const x = v.trim(); if (!x) return setE(t === 'new' ? 'Give your group a name.' : 'Enter the code your friend sent you.'); setE(''); setB(true); const r = await (t === 'new' ? c.createGroup(x, cleanPlan({ ...p, place: p.place.trim() })) : c.joinGroup(x)); setB(false); if (r.error) setE(r.error); else onDone?.(); };
   return <View style={{ gap: 16 }}><Seg opts={[['new', 'Start a group'], ['join', 'Join a group']]} value={t} onChange={x => { setT(x); setV(''); setE(''); }} />
     <Field key={t} label={t === 'new' ? 'Group name, for example Morning Smashers' : 'Invite code from your friend'} value={v} onChangeText={setV} testID="gname" maxLength={t === 'new' ? 30 : 12} autoCapitalize={t === 'new' ? 'words' : 'characters'} autoCorrect={false} onSubmitEditing={go} />
+    {t === 'new' && <PlanFields p={p} set={setP} />}
     {!!er && <T f={F.bold} c={C.coral} testID="err">{er}</T>}<Btn kind="go" title={t === 'new' ? 'Start group' : 'Join group'} onPress={go} busy={busy} testID="gogroup" /></View>;
 }
 export function GroupGate() {

@@ -35,7 +35,7 @@ export function CloudProvider({ children }) {
   const put = o => { ref.current = { ...ref.current, ...o }; setV(ref.current); const { user, name, groups, gid, link } = ref.current; if (user) AsyncStorage.setItem(K, JSON.stringify({ uid: user.id, name, groups, gid, link })).catch(() => {}); };
   const refresh = async () => {
     const id = ref.current.user?.id; if (!id) return;
-    const [p, g] = await Promise.all([sb.from('profiles').select('name').eq('id', id).maybeSingle(), sb.from('groups').select('id,name,code,owner').order('created_at')]);
+    const [p, g] = await Promise.all([sb.from('profiles').select('name').eq('id', id).maybeSingle(), sb.from('groups').select('id,name,code,owner,settings').order('created_at')]);
     if (ref.current.user?.id !== id) return; if (p.error || g.error) { put({ fail: true }); return; }
     put({ fail: false, name: p.data?.name ?? 'Player', groups: g.data, gid: g.data.some(x => x.id === ref.current.gid) ? ref.current.gid : g.data[0]?.id ?? null });
     sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', id).then(() => {}, () => {});
@@ -57,7 +57,7 @@ export function CloudProvider({ children }) {
     return () => { data.subscription.unsubscribe(); a.remove(); };
   }, []);
   const call = async p => { try { const { data, error } = await p; return error ? { error: why(error), raw: error } : { data }; } catch (e) { return { error: why(e), raw: e }; } };
-  const joined = async (r, isNew) => { if (r.error) return r; const g = Array.isArray(r.data) ? r.data[0] : r.data, row = { id: g.id, name: g.name, code: g.code, owner: g.owner }; put({ groups: [...(ref.current.groups ?? []).filter(x => x.id !== g.id), row], gid: g.id, link: { gid: g.id, isNew } }); return r; };
+  const joined = async (r, isNew) => { if (r.error) return r; const g = Array.isArray(r.data) ? r.data[0] : r.data, row = { id: g.id, name: g.name, code: g.code, owner: g.owner, settings: g.settings ?? null }; put({ groups: [...(ref.current.groups ?? []).filter(x => x.id !== g.id), row], gid: g.id, link: { gid: g.id, isNew } }); return r; };
   const api = {
     ...v, on: !!sb, group: v.groups?.find(g => g.id === v.gid) ?? null, refresh,
     signUp: (name, email, password) => call(sb.auth.signUp({ email, password, options: { data: { name } } })),
@@ -69,9 +69,10 @@ export function CloudProvider({ children }) {
     logOut: async () => { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); },
     setRecover: recover => put({ recover }),
     rename: async name => { const r = await call(sb.from('profiles').update({ name }).eq('id', v.user.id)); if (!r.error) put({ name }); return r; },
-    createGroup: async n => joined(await call(sb.rpc('create_group', { group_name: n })), true),
+    createGroup: async (n, plan) => { const r = await call(sb.rpc('create_group', { group_name: n })); if (r.error) return r; const g = Array.isArray(r.data) ? r.data[0] : r.data; if (!(await call(sb.from('groups').update({ settings: plan }).eq('id', g.id))).error) g.settings = plan; return joined({ data: g }, true); },
     joinGroup: async c => joined(await call(sb.rpc('join_group', { invite: c })), false),
     leaveGroup: async g => { const r = await call(sb.rpc('leave_group', { g })); if (!r.error) { const groups = ref.current.groups.filter(x => x.id !== g); put({ groups, gid: groups[0]?.id ?? null, link: null }); } return r; },
+    savePlan: async (g, settings) => { const r = await call(sb.from('groups').update({ settings }).eq('id', g)); if (!r.error) put({ groups: ref.current.groups.map(x => x.id === g ? { ...x, settings } : x) }); return r; },
     pickGroup: gid => put({ gid }), linked: () => put({ link: null }),
     deleteAccount: async () => { const r = await call(sb.rpc('delete_account')); if (!r.error) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await wipe(); } return r; },
     stats: () => call(sb.rpc('app_stats')),

@@ -4,6 +4,10 @@ An iPhone and Android app for a group that plays badminton every day. Live scori
 
 People create an account with email and password, then start a private group or join one with an invite code. Everyone in the group sees the same players, matches and live score. Scoring keeps working without internet and is sent later.
 
+Each group sets its own place, days and times. The Today screen follows the day: who is coming, who has arrived, who plays next and who keeps score, and the time left. Reminders and the alarm are made on each phone, so no push service is needed.
+
+Before a Google Play upload, replace `USE_EXACT_ALARM` in `app.json` with `SCHEDULE_EXACT_ALARM`, because Play limits the first one to alarm and calendar apps.
+
 ## Switch on accounts (Supabase)
 
 This is already set up for the `daily-badminton` project. Follow these steps to use another project. Without one, the app opens without login and keeps scores on the phone only.
@@ -60,6 +64,8 @@ npx eas-cli@latest submit -p ios
 | `App.js` | Tabs and navigation |
 | `src/rules.js` | Scoring, serve rotation, ratings, ranking, records |
 | `src/screens/Live.js` | Live scoring, who serves next, fixing the serve, winning shots |
+| `src/plan.js` | Playing times and fair turns |
+| `src/alarm.js` | Evening question, wake-up alarm, 10-minute warning |
 | `src/store.js` | Saved data, sending and receiving scores, suggested matches |
 | `src/cloud.js`, `src/clean.js` | Login, groups, and checks on data from other phones |
 | `supabase/schema.sql` | Database tables and privacy rules |

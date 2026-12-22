@@ -7,7 +7,7 @@ import { RANGES, dayOf, inRange, longToday, niceDay, plural, useStore } from '..
 import { records, shots, table } from '../rules';
 
 export default function Ranking({ who, go }) {
-  const X = useStore(), { S, R, name, team } = X, r = S.set.range, ms = inRange(S.matches, r), tb = table(ms), rec = records(ms, t => niceDay(dayOf(t)), team), sh = shots(ms), [tab, setTab] = useState('rank'), pod = [tb[1], tb[0], tb[2]];
+  const X = useStore(), { S, R, name, team } = X, r = S.set.range, ms = inRange(S.matches, r), tb = table(ms).filter(x => !S.players[x.id]?.g), rec = records(ms, t => niceDay(dayOf(t)), team), sh = shots(ms), [tab, setTab] = useState('rank'), pod = [tb[1], tb[0], tb[2]];
   const share = () => {
     if (!tb.length) return X.toast('No matches to share in this period.');
     const x = [`*Badminton, ${r === 'today' ? longToday() : RANGES.find(k => k[0] === r)[1].toLowerCase()}*`, `${plural(ms.length, 'match', 'matches')} played`, '', `Top performer: *${name(tb[0].id)}* (${tb[0].w} of ${tb[0].n} won)`, '', ...tb.map((t, i) => `${i + 1}. ${name(t.id)}: ${t.w} won, ${t.n - t.w} lost`), '', ...[...rec.people.slice(1), ...rec.games.slice(0, 2)].map(q => `${q.t}: ${q.s}`), ...(r === 'today' ? ['', ...ms.map(m => `${team(m.a)}  ${m.games.map(g => `${g.a}–${g.b}`).join(', ')}  ${team(m.b)}`)] : [])].join('\n');
@@ -24,7 +24,7 @@ export default function Ranking({ who, go }) {
       <View>{tb.map((x, k) => { const d = x.pf - x.pa, me = x.id === X.me; return <Tap key={x.id} testID="rk" onPress={() => who(x.id)} scale={.98} style={{ paddingVertical: 12, gap: 8, borderBottomWidth: 1, borderColor: C.line, ...(me ? { backgroundColor: '#fff3f0', marginHorizontal: -20, paddingHorizontal: 20 } : {}) }}>
         <View style={[st.row, { gap: 12 }]}><T s={28} f={F.num} c={k < 3 ? C.coral : C.mut} style={{ width: 26 }}>{k + 1}</T><Avatar p={S.players[x.id]} size={46} /><View style={{ flex: 1 }}><T s={18} f={F.bold} numberOfLines={1}>{name(x.id)}{me ? ' (you)' : ''}</T><T s={14} c={C.mut}>{sh[x.id] ? `${plural(sh[x.id], 'winning shot')}, ` : ''}{d < 0 ? '−' : '+'}{Math.abs(d)} points</T></View><View style={{ alignItems: 'flex-end' }}><T s={19} f={F.bold}>{x.w} of {x.n}</T><T s={14} c={C.mut}>{Math.round(100 * x.w / x.n)}% won</T></View></View>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: C.soft, marginLeft: 38, overflow: 'hidden' }}><View style={{ height: 8, borderRadius: 4, width: `${100 * x.w / x.n}%`, backgroundColor: k ? C.blue : C.coral }} /></View></Tap>; })}</View>
-      <Card style={{ gap: 6 }}><T f={F.bold}>How the ranking works</T><T s={15} c={C.mut}>Most wins is first. If wins are equal, the better win rate is first, then the better points difference.</T><T s={15} c={C.mut}>In doubles both partners always get the same win and the same points. It does not matter who served.</T></Card></>}
+      <Card style={{ gap: 6 }}><T f={F.bold}>How the ranking works</T><T s={15} c={C.mut}>Most wins is first. If wins are equal, the better win rate is first, then the better points difference.</T><T s={15} c={C.mut}>In doubles both partners always get the same win and the same points. It does not matter who served. Guests are not ranked.</T></Card></>}
   </Page>;
 }
 function Records({ rec, S }) {

@@ -43,7 +43,7 @@ export const Head = ({ title, onBack, right }) => { const i = useSafeAreaInsets(
   {onBack && <Tap onPress={onBack} label="Back" testID="back" style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n="back" /></Tap>}<T s={36} f={F.num} style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">{title}</T>{right}</View>; };
 export function Page({ title, right, onBack, children, top, bar = true }) {
   const i = useSafeAreaInsets();
-  return <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: (bar ? 116 : 30) + i.bottom, alignItems: 'center' }}>
+  return <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: (bar ? 100 : 30) + i.bottom, alignItems: 'center' }}>
     <View style={{ width: '100%', maxWidth: 640 }}>{top}{title && <Head title={title} right={right} onBack={onBack} />}<View style={{ paddingHorizontal: 20, paddingTop: top ? 20 : 6, gap: 22 }}>{children}</View></View></ScrollView>;
 }
 export const H = ({ children, right }) => <View style={[st.row, { justifyContent: 'space-between', minHeight: 44, marginBottom: -12 }]}><T s={26} f={F.head} accessibilityRole="header">{children}</T>{right}</View>;

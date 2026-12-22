@@ -10,12 +10,15 @@ import { C, F } from '../theme';
 import { Icon, Player, Shuttle, Trophy } from '../art';
 import { Avatar, Bg, Btn, Confetti, Float, Pop, Sheet, T, Tap, st } from '../ui';
 import { uid, useStore } from '../store';
+import Score from './Score';
 import { liveState, other, over, replay, serveFix, serving } from '../rules';
 
 const hush = () => { try { Promise.resolve(Speech.stop()).catch(() => {}); } catch {} };
 const speak = t => { try { Speech.speak(t, { language: 'en-IN', rate: .95 }); } catch {} };
 const buzz = f => { if (Platform.OS !== 'web') f().catch(() => {}); };
 
+// The rallies after taking the last point away, or null when there is none.
+const back = all => { const g = [...all]; if (!g.at(-1) && g.length > 1) g.pop(); if (!g.at(-1)) return null; g[g.length - 1] = g.at(-1).slice(0, -1); return g; };
 const SIDE = { A: 'Red', B: 'Blue' };
 
 // Diagonal arrow from the server to the receiver.
@@ -62,36 +65,41 @@ function Half({ s, g, onPoint, single }) {
 }
 
 export default function Live({ go }) {
-  const X = useStore(), L = X.S.live, i = useSafeAreaInsets(), last = useRef(0), [stop, setStop] = useState(false), [fixing, setFix] = useState(false), ph = Math.min(useWindowDimensions().height * .24, 210), voice = X.S.set.voice;
+  const X = useStore(), L = X.S.live, i = useSafeAreaInsets(), last = useRef(0), [stop, setStop] = useState(false), [fixing, setFix] = useState(false), [gone, setGone] = useState([]), ph = Math.min(useWindowDimensions().height * .24, 210), voice = X.S.set.voice;
   useEffect(() => { activateKeepAwakeAsync('live').catch(() => {}); return () => { Promise.resolve().then(() => deactivateKeepAwake('live')).catch(() => {}); hush(); }; }, []);
   if (!L) return <Bg />;
+  // Redo is offered only while nothing else has changed the score, here or on another phone.
+  const canRedo = !!gone[0] && gone[0].id === L.id && JSON.stringify(back(gone[0].games)) === JSON.stringify(L.games);
   const S = liveState(L), g = S.g, zero = L.games.length === 1 && !L.games[0], single = L.a.length === 1;
   const ids = s => s === 'A' ? L.a : L.b, up = o => X.setLive({ ...L, ...o });
   const gamePt = (z, s) => over(z.A + (s === 'A'), z.B + (s === 'B'), L.target);
   const say = t => { if (voice) { hush(); speak(t); } };
   const point = s => {
-    const now = Date.now(); if (now - last.current < 300 || g.over) return; last.current = now;
+    const now = Date.now(); if (now - last.current < 300 || g.over) return; last.current = now; setGone([]);
     const games = [...L.games], marks = [...(L.shots || [])], k = games.length - 1; marks[k] = (marks[k] || '').padEnd(games[k].length, '-') + '-'; games[k] += s; const n = { ...L, games, shots: marks }, z = liveState(n), h = z.g;
     X.setLive(n);
     if (h.over) { buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)); say(`${z.done ? 'Match' : 'Game'} won by ${X.team(ids(h.win))}. ${Math.max(h.A, h.B)} ${Math.min(h.A, h.B)}`); }
     else { buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)); const r = other(h.srv), lead = gamePt(h, h.srv) || gamePt(h, r); const who = X.name(serving(h).from); say(`${h.srv !== g.srv ? 'Service over. ' : ''}${h[h.srv]}, ${h[r] === h[h.srv] ? 'all' : h[r]}. ${who} to serve${lead ? (z.w[gamePt(h, h.srv) ? h.srv : r] + 1 >= z.need ? '. Match point' : '. Game point') : ''}`); }
   };
-  const undo = () => { const games = [...L.games]; if (!games.at(-1) && games.length > 1) games.pop(); if (!games.at(-1)) return; games[games.length - 1] = games.at(-1).slice(0, -1); buzz(() => Haptics.selectionAsync());
+  const undo = () => { const games = back(L.games); if (!games) return; setGone([L, ...(canRedo ? gone : [])]); buzz(() => Haptics.selectionAsync());
     const k = games.length - 1, n = games[k].length; up({ games, shots: games.map((x, j) => (L.shots?.[j] || '').slice(0, x.length)), fix: (L.fix || []).filter(f => f.g < k || (f.g === k && f.n <= n)) }); };
+  const redo = () => { if (!canRedo) return; buzz(() => Haptics.selectionAsync()); X.setLive(gone[0]); setGone(gone.slice(1)); };
   const setServe = f => { const k = L.games.length - 1, n = L.games[k].length; up({ fix: [...(L.fix || []).filter(x => x.g !== k || x.n !== n), { g: k, n, ...f }] }); };
   const mark = c => { const k = L.games.length - 1, sh = [...(L.shots || [])], old = (sh[k] || '').padEnd(L.games[k].length, '-'); sh[k] = old.slice(0, -1) + (old.at(-1) === c ? '-' : c); buzz(() => Haptics.selectionAsync()); up({ shots: sh }); };
-  const finish = (again, next) => {
+  const finish = again => {
     X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, games: S.gs.map((x, k) => ({ a: x.A, b: x.B, log: L.games[k], ...(/[12e]/.test(L.shots?.[k] || '') ? { sh: L.shots[k].padEnd(L.games[k].length, '-') } : {}) })) });
     X.setLive(again ? { ...L, id: uid(), start: Date.now(), games: [''], shots: [], fix: [], first: S.done } : null);
-    if (!again) { X.setting({ sel: [] }); go(next ? 'setup' : 'home', next); } X.toast('Match saved');
+    if (!again) { X.setting({ sel: [] }); go('home'); } X.toast('Match saved');
   };
+  const typed = (a, b) => { const gs = [...S.gs.filter(x => x.over).map((x, k) => ({ a: x.A, b: x.B, log: L.games[k] })), { a, b }]; if (gs.filter(x => x.a > x.b).length * 2 === gs.length) { setStop(false); return X.toast('Each side has won one game. Play the third game first.'); }
+    X.putMatch({ id: L.id, ts: Date.now(), a: L.a, b: L.b, target: L.target, games: gs }); X.setLive(null); X.setting({ sel: [] }); go('home'); X.toast('Match saved'); };
   const past = S.gs.filter(x => x.over);
   if (g.over) return <View style={{ flex: 1, backgroundColor: C[g.win][1], overflow: 'hidden' }}><ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: i.top + 16, paddingBottom: i.bottom + 18, paddingHorizontal: 20, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 16 }}>
       <View style={{ width: ph * 1.25, height: ph * 1.25, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ position: 'absolute', bottom: 0, width: ph * 1.06, height: ph * 1.06, borderRadius: ph, backgroundColor: '#ffffff2e' }} /><Player cheer size={ph * .8} /><View style={{ position: 'absolute', left: -4, bottom: 0 }}><Trophy size={ph * .42} /></View></View>
       <T s={18} f={F.bold} c="#fff">{S.done ? 'Match won by' : `Game ${L.games.length} won by`}</T><T s={46} f={F.num} c="#fff" a="center">{X.team(ids(g.win))}</T>
       <View style={{ backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 22, paddingVertical: 6 }}><T s={past.length > 2 ? 34 : 52} f={F.num} c={C[g.win][1]}>{past.map(x => `${x.A}–${x.B}`).join('   ')}</T></View><T c="#fff" a="center" f={F.bold}>Against {X.team(ids(other(g.win)))}</T></View>
-    <View style={{ gap: 10 }}>{S.done ? <><Btn kind="white" title="Save and pick next match" onPress={() => finish(false, true)} testID="savenext" /><View style={{ flexDirection: 'row', gap: 10 }}><Btn kind="dark" outer={{ flex: 1 }} title="Save" onPress={() => finish(false)} testID="save" /><Btn kind="dark" outer={{ flex: 1 }} title="Rematch" onPress={() => finish(true)} testID="rematch" /></View></> : <Btn kind="white" title={`Start game ${L.games.length + 1}`} onPress={() => up({ games: [...L.games, ''] })} testID="nextg" />}<Tap onPress={undo} testID="undo" style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 46 }]}><Icon n="undo" size={20} color="#fff" /><T f={F.bold} c="#fff">Undo last point</T></Tap></View></ScrollView>
+    <View style={{ gap: 10 }}>{S.done ? <><Btn kind="white" title="Save and see who is next" onPress={() => finish(false)} testID="save" /><Btn kind="dark" title="Same teams again" onPress={() => finish(true)} testID="rematch" /></> : <Btn kind="white" title={`Start game ${L.games.length + 1}`} onPress={() => up({ games: [...L.games, ''] })} testID="nextg" />}<Tap onPress={undo} testID="undo" style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 46 }]}><Icon n="undo" size={20} color="#fff" /><T f={F.bold} c="#fff">Undo last point</T></Tap></View></ScrollView>
     {S.done && <Confetti key={L.id} />}
   </View>;
   const a = gamePt(g, 'A'), b = gamePt(g, 'B'), gp = a ? 'A' : 'B', dq = g.A === g.B && g.A >= L.target - 1;
@@ -99,21 +107,20 @@ export default function Live({ go }) {
   const sv = serving(g), log = L.games.at(-1), lp = log.at(-1), court = g.side ? 'left' : 'right', k = L.games.length - 1, fixed = (L.fix || []).some(f => f.g === k && f.n === log.length);
   const before = lp && replay(log.slice(0, -1), S.gs[k - 1]?.win ?? L.first, L.a, L.b, L.target, (L.fix || []).filter(f => f.g === k)).srv;
   const why = !lp ? `First serve, from the ${court}` : fixed ? `From the ${court}` : before === lp ? `${SIDE[lp]} won the rally: same server, now from the ${court}` : `${SIDE[lp]} won the serve back: from the ${court}`;
-  const ask = X.S.set.track && !single, lw = lp === 'A' ? L.a : L.b, m = (L.shots?.[k] || '').padEnd(log.length, '-').at(-1);
+  const ask = X.S.set.shots && !single, lw = lp === 'A' ? L.a : L.b, m = (L.shots?.[k] || '').padEnd(log.length, '-').at(-1);
   return <Bg><View style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
     <View style={[st.row, { paddingTop: i.top + 6, paddingHorizontal: 10, paddingBottom: 8, justifyContent: 'space-between' }]}>
-      <Tap onPress={() => setStop(true)} label="Leave or stop match" testID="stop" style={{ padding: 11 }}><Icon n="close" size={26} /></Tap>
+      <Tap onPress={() => go('home')} label="Back. The match stays on" testID="leave" style={{ padding: 11 }}><Icon n="back" size={26} /></Tap>
       <View style={{ alignItems: 'center', flex: 1 }}><T s={26} f={F.num} c={a || b || dq ? C.coral : C.ink} testID="note" accessibilityLiveRegion="polite">{note}</T>{L.best === 3 && <T s={14} c={C.mut}>{`Game ${L.games.length} of 3${past.length ? ', ' + past.map(x => `${x.A}–${x.B}`).join(', ') : ''}`}</T>}</View>
       <Tap onPress={() => { if (voice) hush(); X.setting({ voice: !voice }); X.toast(voice ? 'Voice off' : 'Voice on: the score is read aloud'); }} label={voice ? 'Turn voice off' : 'Turn voice on'} style={{ padding: 11 }}><Icon n={voice ? 'sound' : 'mute'} size={26} color={voice ? C.blue : C.mut} /></Tap></View>
     <Tap onPress={() => setFix(true)} testID="serve" scale={.98} label={`${X.name(sv.from)} serves to ${X.name(sv.to)}, from the ${court}. Tap to change`} outer={{ marginHorizontal: 12, marginBottom: 8 }}><View style={[st.row, { borderRadius: 22, paddingVertical: 9, paddingHorizontal: 12, gap: 12, backgroundColor: C.sunL }]}>
-      <Avatar p={X.S.players[sv.from]} size={46} ring={C[g.srv][1]} /><View style={{ flex: 1 }}><T s={25} f={F.num} c={C.ink} numberOfLines={1} adjustsFontSizeToFit testID="who">{X.name(sv.from)} serves to {X.name(sv.to)}</T><T s={14} f={F.bold} c={C.ink} testID="why">{why}</T></View></View></Tap>
+      <Avatar p={X.S.players[sv.from]} size={46} ring={C[g.srv][1]} /><View style={{ flex: 1 }}><T s={25} f={F.num} c={C.ink} numberOfLines={1} adjustsFontSizeToFit testID="who">{X.name(sv.from)} serves to {X.name(sv.to)}</T><T s={14} f={F.bold} c={C.ink} testID="why">{why}</T></View><T s={15} f={F.bold} c={C.coral}>Fix</T></View></Tap>
     <View style={{ flex: 1, marginHorizontal: 12, gap: 8 }}>
       <Half s="B" g={g} onPoint={point} single={single} />
       <Half s="A" g={g} onPoint={point} single={single} /><Arrow g={g} /></View>
     {ask && <View style={{ paddingHorizontal: 12, paddingTop: 8, minHeight: 72, justifyContent: 'center', gap: 5 }}>{lp ? <><T s={14} c={C.mut}>Who hit the winning shot? You can skip this.</T><View style={{ flexDirection: 'row', gap: 8 }}>{[['1', X.name(lw[0])], ['2', X.name(lw[1])], ['e', 'Their mistake']].map(([c, l]) => <Tap key={c} testID={'shot' + c} selected={m === c} outer={{ flex: 1 }} onPress={() => mark(c)} style={{ minHeight: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: m === c ? C.ink : C.soft }}><T s={15} f={F.bold} numberOfLines={1} c={m === c ? '#fff' : C.ink}>{l}</T></Tap>)}</View></> : <T a="center" c={C.mut}>Tap the red or blue side when it wins a rally</T>}</View>}
-    <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: i.bottom + 12 }}><Btn outer={{ flex: 1 }} icon="undo" title="Undo" disabled={zero} onPress={undo} testID="undo" /><Btn outer={{ flex: 1.3 }} icon="swap" title={zero ? 'Set first serve' : 'Fix the serve'} onPress={() => setFix(true)} testID="first" /></View>
+    <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: i.bottom + 12 }}><Btn outer={{ flex: 1 }} icon="undo" title="Undo" disabled={zero} onPress={undo} testID="undo" style={{ paddingHorizontal: 8 }} /><Btn outer={{ flex: 1 }} icon="redo" title="Redo" disabled={!canRedo} onPress={redo} testID="redo" style={{ paddingHorizontal: 8 }} /><Btn outer={{ flex: 1 }} title="End game" style={{ paddingHorizontal: 8 }} onPress={() => setStop(true)} testID="stop" /></View>
     </View><ServeSheet g={g} open={fixing} onClose={() => setFix(false)} onSet={setServe} />
-    <Sheet open={stop} onClose={() => setStop(false)}><T s={30} f={F.head}>Leave this match?</T><T c={C.mut}>You can go to the home screen and come back later. Stopping removes the points of this match.</T>
-      <Btn kind="go" title="Go home and keep it" onPress={() => go('home')} testID="leave" /><Btn title="Stop and remove this match" testID="kill" onPress={() => { const k = L; go('home'); X.setLive(null); X.toast('Match removed', () => X.change(() => ({ live: k }))); }} /><Btn title="Continue playing" onPress={() => setStop(false)} /></Sheet>
+    <Sheet open={stop} onClose={() => setStop(false)}><Score a={L.a} b={L.b} target={L.target} onSave={typed} /><Btn title="Cancel the match" testID="kill" onPress={() => { const k = L; go('home'); X.setLive(null); X.toast('Match removed', () => X.change(() => ({ live: k }))); }} /></Sheet>
   </Bg>;
 }

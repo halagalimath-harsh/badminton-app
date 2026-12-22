@@ -5,7 +5,7 @@ import { C, F, N_COLORS } from '../theme';
 import { Avatar, Btn, Card, Input, T, Tap, Tile, st } from '../ui';
 import { dayOf, niceDay, plural, useStore } from '../store';
 import { shots, streak, table, winner } from '../rules';
-import { parse, scoreError } from './Setup';
+import { parse, scoreError } from './Score';
 
 export function EditMatch({ m, close }) {
   const X = useStore(), [v, setV] = useState(m.games.map(g => [String(g.a), String(g.b)])), [er, setE] = useState('');
@@ -35,5 +35,6 @@ export function Profile({ id, close }) {
   return <><View style={{ alignItems: 'center', gap: 8 }}><Avatar p={p} size={96} ring={C.sun} /><T s={40} f={F.num}>{p.name}</T></View>{body}
     <Card style={{ gap: 12 }}><T f={F.bold}>Edit player</T><View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Input value={nm} onChangeText={setN} maxLength={18} accessibilityLabel="Name" /></View><Btn kind="white" title="Rename" onPress={rename} /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[...Array(N_COLORS)].map((_, c) => <Tap key={c} label={'Color ' + (c + 1)} selected={p.c === c} onPress={() => X.putPlayer(id, { ...p, c })}><Avatar p={{ name: p.name, c }} size={38} ring={p.c === c ? C.ink : '#ffffff00'} /></Tap>)}</View>
+      {!p.u && !p.off && <Btn kind="white" title={p.g ? 'Make a regular player' : 'Make a guest'} onPress={() => { const { g, ...q } = p; X.putPlayer(id, g ? q : { ...q, g: true }); X.toast(g ? 'Now a regular player' : 'Now a guest'); }} />}
       {!p.off && id !== X.me && <Btn kind="white" title="Remove player" onPress={() => { X.putPlayer(id, { ...p, off: true }); close(); X.toast(p.name + ' removed. Past matches are kept.', () => X.putPlayer(id, p)); }} />}</Card><Btn kind="go" title="Close" onPress={close} testID="pclose" /></>;
 }
