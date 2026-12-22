@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Daily Badminton",
+    "slug": "daily-badminton",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.halagalimath.dailybadminton",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.halagalimath.dailybadminton",
+      "adaptiveIcon": {
+        "backgroundColor": "#e8324f",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#04262b"
+        }
+      ]
+    ],
+    "backgroundColor": "#04262b",
+    "scheme": "dailybadminton"
+  }
+}
