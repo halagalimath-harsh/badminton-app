@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Badminton</title><meta name="description" content="Tap to open your badminton group in the app."><meta name="robots" content="noindex"><meta name="theme-color" content="#0b3d31">
+<meta property="og:title" content="Daily Badminton"><meta property="og:description" content="Tap to open your badminton group in the app."><meta property="og:type" content="website"><meta property="og:url" content="https://halagalimath-harsh.github.io/badminton-app/"><meta property="og:image" content="https://halagalimath-harsh.github.io/badminton-app/card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b3d31;color:#13201d;font:17px/1.5 system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
+header{color:#fff;text-align:center;padding:44px 24px 28px}header img{width:96px;height:96px;border-radius:24px;display:block;margin:0 auto 16px}h1{font-size:32px;line-height:1.15;margin:0}header p{margin:6px 0 0;color:#cfe3db}
+main{background:#fff;border-radius:30px 30px 0 0;width:100%;max-width:560px;flex:1;padding:26px 22px 40px;display:flex;flex-direction:column;gap:18px}
+.b{display:flex;align-items:center;justify-content:center;min-height:60px;padding:8px 18px;border-radius:18px;background:#0c6b51;color:#fff;font-weight:700;font-size:19px;line-height:1.3;text-decoration:none;text-align:center;border:0;width:100%}.b.w{background:#eef2f0;color:#13201d}
+.b:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+h2{font-size:20px;margin:8px 0 0}ol{margin:0;padding-left:22px}li{margin:6px 0}p{margin:0}.m{color:#54625d;font-size:16px}
+#code{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#eef2f0;border-radius:18px;padding:14px 18px}#code b{font-size:26px;letter-spacing:1px}[hidden]{display:none!important}
+</style></head><body>
+<header><img src="icon.png" alt=""><h1>Daily Badminton</h1><p id="say">Open your group in the app.</p></header>
+<main>
+<a class="b" id="open" href="dailybadminton://open">Open the app</a>
+<p class="m" id="note" hidden></p>
+<section id="new"><h2>Not on your phone yet?</h2>
+<ol><li id="get">Ask the friend who sent this message for the app file, and install it.</li><li>Come back to the message and tap the link again.</li><li>Create your account. The app then opens your group.</li></ol></section>
+<a class="b w" id="file" hidden>Download for Android</a>
+<div id="code" hidden><span class="m">Group code</span><b></b></div>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},ua=navigator.userAgent,android=/Android/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),timer;
+  var said=/[?&]missing/.test(location.search);
+  function show(){
+    var m=/^#((?:g-)?[a-z0-9]{8}(?:\/[a-z]+)?)$/i.exec(location.hash),to=m?'/'+m[1]:'',back=location.origin+location.pathname+'?missing'+(m?'#'+m[1]:'');
+    // On Android the browser opens the app, or comes back here when the app is not installed.
+    $('open').href=android?'intent://open'+to+'#Intent;scheme=dailybadminton;package=com.halagalimath.dailybadminton;S.browser_fallback_url='+encodeURIComponent(back)+';end':'dailybadminton://open'+to;
+    var c=m&&!/^g-/i.test(m[1])?m[1].slice(0,8).toUpperCase():'';$('code').hidden=!c;$('code').querySelector('b').textContent=c?c.slice(0,4)+'-'+c.slice(4):'';
+    clearTimeout(timer);if(android&&!said)timer=setTimeout(function(){location.href=$('open').href},300);
+  }
+  if(said){$('say').textContent='The app is not on this phone yet.';$('note').hidden=false;$('note').textContent='If you have just installed it, tap the button again.'}
+  if(ios){$('note').hidden=false;$('note').textContent='The iPhone app is not ready for everyone yet. This works on Android phones today.';$('new').hidden=true}
+  else if(!android){$('open').hidden=true;$('note').hidden=false;$('note').textContent='Open this link on your phone. The app works on Android phones.'}
+  show();addEventListener('hashchange',show);
+  // If the owner of the app has put a download on GitHub, offer it here.
+  if(!ios)fetch('https://api.github.com/repos/halagalimath-harsh/badminton-app/releases/latest').then(function(r){return r.ok?r.json():null}).then(function(r){
+    var a=r&&(r.assets||[]).filter(function(x){return /\.apk$/.test(x.name)}).sort(function(x,y){return x.size-y.size})[0];if(!a||a.browser_download_url.indexOf('https://github.com/halagalimath-harsh/badminton-app/')!==0)return;
+    $('file').href=a.browser_download_url;$('file').hidden=false;$('get').textContent='Tap “Download for Android” below, then open the file to install it.';
+  }).catch(function(){});
+})();
+</script></body></html>

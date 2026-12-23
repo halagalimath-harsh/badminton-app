@@ -33,7 +33,7 @@ import { allowed, onAnswer, reschedule } from './src/alarm';
 import { moment } from './src/plan';
 import More, { Account } from './src/screens/Me';
 import Auth from './src/screens/Auth';
-import { GroupGate, GroupPage, LinkMe } from './src/screens/Groups';
+import { GroupGate, GroupPage, LinkMe, useLink } from './src/screens/Groups';
 import { EditMatch, Profile } from './src/screens/Sheets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -41,7 +41,7 @@ const TABS = [['home', 'Today', 'home'], ['days', 'Attendance', 'cal'], ['rankin
 const Wait = ({ children }) => <Bg style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: 30 }}><Shuttle size={90} />{children}</Bg>;
 
 const late = { now: null };
-function Shell() {
+function Shell({ jump, jumped }) {
   const X = useStore(), c = useCloud(), i = useSafeAreaInsets(), [v, setV] = useState('home'), [dir, setDir] = useState(1), [plan, setPlan] = useState(false), [bell, setBell] = useState(false), [seen, setSeen] = useState(0), [tap, setTap] = useState(0), [ed, setEd] = useState(null), [pl, setPl] = useState(null), [link, setLink] = useState(false);
   const at = TABS.map(t => t[0]), go = to => setV(o => { const n = to === 'play' ? 'home' : to, a = at.indexOf(o), b = at.indexOf(n); setDir(b < 0 ? 1 : a < 0 || b < a ? -1 : 1); return n; });
   // Keep this phone's reminders in step with the plan and with who said yes.
@@ -55,6 +55,7 @@ const loaded = !!X.S, has = !!X.plan;
   // An answer tapped on the notification may belong to another group: open that group first, then save it.
   useEffect(() => { if (!loaded) return; return onAnswer((gid, day, yes) => { late.now = { gid, day, yes }; if (gid && gid !== X.gid && c.groups?.some(g => g.id === gid)) c.pickGroup(gid); else setTap(n => n + 1); }); }, [loaded]);
   useEffect(() => { const p = late.now; if (!loaded || !p || p.gid !== X.gid) return; setV('home'); if (p.yes === null) late.now = null; else if (X.me) { late.now = null; answer(X, p.day, p.yes); } }, [loaded, X.me, tap]);
+  useEffect(() => { if (!loaded || !jump || jump.gid !== X.gid) return; setEd(null); setPl(null); setPlan(false); setBell(false); go(jump.view); jumped(); }, [loaded, jump]);
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (v === 'home') return false; go(['group', 'account', 'time', 'records', 'costs', 'cup', 'nearby', 'help'].includes(v) ? 'me' : 'home'); return true; }); return () => b.remove(); }, [v]);
   if (X.err) return <Wait><T s={20} a="center">{X.err}</T></Wait>;
   if (!X.S) return <Wait />;
@@ -80,13 +81,13 @@ const loaded = !!X.S, has = !!X.plan;
 
 // Login first, then a group, then the app. Without Supabase settings the app opens directly.
 function Gate() {
-  const c = useCloud();
+  const c = useCloud(), l = useLink();
   if (!c.on) return <StoreProvider><Shell /></StoreProvider>;
   if (!c.ready) return <Wait />;
-  if (!c.user || c.recover) return <Auth />;
+  if (!c.user || c.recover) return <Auth joining={l.waiting} />;
   if (!c.groups) return <Wait>{c.fail ? <><T a="center">Your groups could not be loaded. Check your internet connection.</T><Btn kind="go" title="Try again" onPress={() => c.refresh()} /></> : <T c={C.mut}>Getting your scores…</T>}</Wait>;
-  if (!c.gid) return <GroupGate />;
-  return <StoreProvider key={c.gid} gid={c.gid}><Shell /></StoreProvider>;
+  if (!c.gid) return <><GroupGate />{l.sheet}</>;
+  return <><StoreProvider key={c.gid} gid={c.gid}><Shell jump={l.view} jumped={l.done} /></StoreProvider>{l.sheet}</>;
 }
 
 const ringing = (() => { try { return Platform.OS === 'android' && isRinging(); } catch { return false; } })();

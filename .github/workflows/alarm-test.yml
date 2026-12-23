@@ -40,7 +40,7 @@ jobs:
           target: google_apis
           profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 test/alarm_device.py app-release.apk
+          script: python3 test/link_device.py app-release.apk && python3 test/alarm_device.py app-release.apk
       - if: always()
         run: |
           pip install -q pillow

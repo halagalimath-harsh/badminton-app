@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
+import { send } from '../share';
 import { C, F, TINT } from '../theme';
 import { Icon, Shuttle } from '../art';
 import { Avatar, Btn, Card, Field, H, Page, Seg, Sheet, T, Tap, st } from '../ui';
@@ -12,7 +13,7 @@ export default function Costs({ go }) {
   const X = useStore(), c = useCloud(), { S, name, cur } = X, [add, setAdd] = useState(false), [see, setSee] = useState(null), [paid, setPaid] = useState(null), [cs, setCs] = useState(false);
   const b = balances(X.costs), pays = settle(b), mine = X.me ? b[X.me] || 0 : null, mon = today().slice(0, 7), sum = t => X.costs.filter(x => x.t === t && dayOf(x.ts).startsWith(mon)).reduce((n, x) => n + x.amt, 0), $ = n => money(n, cur);
   const remove = id => { const { id: _, ...x } = X.costs.find(q => q.id === id); setSee(null); X.delExtra(id); X.toast('Removed', () => X.putExtra(id, x)); };
-  const share = () => Share.share({ message: `*Badminton money*\n${pays.length ? pays.map(p => `${name(p.from)} pays ${name(p.to)} ${$(p.amt)}`).join('\n') : 'Nobody has to pay.'}` }).catch(() => X.toast('Sharing is not available here.'));
+  const share = () => send(X, `*Badminton money*\n${pays.length ? pays.map(p => `${name(p.from)} pays ${name(p.to)} ${$(p.amt)}`).join('\n') : 'Nobody has to pay.'}`, 'costs');
   const setCur = async v => { setCs(false); const all = { ...X.conf, cur: v }; if (!X.gid) X.setting({ plan: all }); else { const r = await c.savePlan(X.gid, all); if (r.error) X.toast(r.error); } };
   const x = see && X.costs.find(q => q.id === see);
   return <Page title="Money" onBack={() => go('me')} bar={false} right={X.owner && <Btn title={cur} onPress={() => setCs(true)} style={{ minHeight: 46, minWidth: 52 }} testID="cur" />}>

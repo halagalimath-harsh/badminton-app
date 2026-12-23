@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { KeyboardAvoidingView, Linking, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, N_COLORS } from '../theme';
 import { Icon } from '../art';
 import { FaceCtx, Avatar, Btn, Card, Field, H, Input, Page, Row, Sheet, T, Tap, st } from '../ui';
 import { addNames, localData, plural, uid, useStore } from '../store';
+import { send } from '../share';
+import { linkTo, linkedGroup, readLink } from '../link';
 import { useCloud } from '../cloud';
 import { Hero } from './Auth';
 import { Invites } from './Home';
@@ -33,6 +36,27 @@ export function GroupGate() {
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="light" /><ScrollView keyboardShouldPersistTaps="handled"><Hero h={Math.min(height * .3, 260)} /><View style={{ padding: 22, gap: 18, paddingBottom: i.bottom + 24, width: '100%', maxWidth: 520, alignSelf: 'center' }}><View style={{ gap: 6 }}><T s={36} f={F.num}>Hi {c.name}!</T><T s={17} c={C.mut}>You and your friends share one group. Friends can invite you with your username{c.username ? ` @${c.username}` : ''} or your email.</T></View><Invites /><GroupForm /><Btn kind="white" title="Log out" onPress={c.logOut} /></View></ScrollView></KeyboardAvoidingView>;
 }
 
+// A tapped message link: open that group, or ask before joining it. After logging in it carries on.
+const KL = 'link:open';
+export function useLink() {
+  const c = useCloud(), [l, setL] = useState(null), [view, setView] = useState(null), [er, setE] = useState(''), [busy, setB] = useState(false), fresh = useRef(false);
+  const put = x => { fresh.current = false; setE(''); setL(x); (x ? AsyncStorage.setItem(KL, JSON.stringify({ ...x, t: Date.now() })) : AsyncStorage.removeItem(KL)).catch(() => {}); };
+  useEffect(() => {
+    const on = u => { const x = readLink(u); if (x) put(x); return !!x; };
+    Linking.getInitialURL().then(async u => { if (on(u)) return; const s = JSON.parse(await AsyncStorage.getItem(KL)); if (s && Date.now() - s.t < 864e5) setL(o => o ?? s); }).catch(() => {});
+    const s = Linking.addEventListener('url', e => on(e.url)); return () => s?.remove?.();
+  }, []);
+  const g = l && c.on && c.user && c.groups ? linkedGroup(l, c.groups) : null;
+  useEffect(() => { if (!l || !c.on || !c.user || !c.groups) return;
+    if (g) { if (c.gid !== g.id) c.pickGroup(g.id); setView({ gid: g.id, view: l.view ?? 'home' }); put(null); }
+    else if (!fresh.current) { fresh.current = true; c.refresh().catch(() => {}).then(() => fresh.current && setL(o => o && { ...o, asked: true })); } // the saved list of groups may be old
+  }, [l, c.user?.id, c.groups]);
+  useEffect(() => { if (l?.asked && !g && !l.code) put(null); }, [l]);
+  const join = async () => { if (busy) return; setB(true); const r = await c.joinGroup(l.code); setB(false); if (r.error) setE(/^No group/.test(r.error) ? 'This link is too old. Ask your friend to share it again.' : r.error); };
+  const sheet = <Sheet open={!!(l?.asked && l.code && c.user && c.groups && !g)} onClose={() => put(null)}>{l?.code && <View style={{ gap: 16 }}><T s={34} f={F.num}>Join this group?</T><T c={C.mut}>A friend shared a badminton group with you. Its code is {niceCode(l.code)}. The people in it will see your name.</T>{!!er && <T f={F.bold} c={C.bad} testID="lerr">{er}</T>}{er ? null : <Btn kind="go" title="Yes, join" busy={busy} onPress={join} testID="ljoin" />}<Btn title={er ? 'Close' : 'Not now'} onPress={() => put(null)} testID="lno" /></View>}</Sheet>;
+  return { sheet, view, done: () => setView(null), waiting: !!l };
+}
+
 const flat = t => (t || '').toLowerCase().replace(/[^\p{L}\p{M}\d ]/gu, '').trim();
 // "Dinesh" and "Dinesh K" are probably the same person.
 export const alike = (a, b) => { const x = flat(a), y = flat(b); if (!x || !y) return false; return x === y || x.split(/\s+/)[0] === y.split(/\s+/)[0] || (Math.min(x.length, y.length) > 3 && (x.startsWith(y) || y.startsWith(x))); };
@@ -55,7 +79,7 @@ export function AddMember({ g, player, name, onDone, onSent }) {
   const X = useStore(), c = useCloud(), [q, setQ] = useState(''), [hit, setHit] = useState(null), [er, setE] = useState(''), [busy, setB] = useState(false), v = q.trim();
   const find = async () => { if (busy) return; setE(''); setHit(null); if (v.replace('@', '').length < 3) return setE('Enter their email or username.'); setB(true); const r = await c.find(v); setB(false); if (r.error) return setE(r.error); if (r.data?.[0]) return setHit(r.data[0]); if (/^\S+@\S+\.\S+$/.test(v)) setHit({ email: v.toLowerCase() }); else setE('No one has this username. Check the spelling, or use their email.'); };
   const send = async h => { setB(true); const r = await c.invite(g.id, h.username ?? h.email, player); setB(false); if (r.error) return setE(r.error); setHit(null); setQ(''); X.toast(`${h.name ?? 'Invitation'} ${h.name ? 'is invited' : 'saved'}`); onSent?.();
-    if (h.email) Share.share({ message: `I invited you to our badminton group "${g.name}".\nInstall the Daily Badminton app and create your account with this email: ${h.email}\nYour invitation is waiting there.` }).catch(() => {}); onDone?.(); };
+    if (h.email) Share.share({ message: `I invited you to our badminton group "${g.name}".\nInstall the Daily Badminton app and create your account with this email: ${h.email}\nYour invitation is waiting there.\n\nTap to open the app:\n${linkTo({})}` }).catch(() => {}); onDone?.(); };
   return <View style={{ gap: 12 }}><View style={{ gap: 6 }}><T s={15} f={F.bold}>{name ? `${name}’s email or username` : 'Email or username'}</T><View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Input testID="who" value={q} onChangeText={t => { setQ(t); setHit(null); setE(''); }} accessibilityLabel="Email or username" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" onSubmitEditing={find} returnKeyType="search" /></View><Btn kind="go" title="Find" busy={busy && !hit} onPress={find} testID="find" /></View></View>
     {!!er && <T f={F.bold} c={C.bad} testID="ferr">{er}</T>}
     {hit && <Card bg={C.goL} style={{ gap: 12 }}><View style={[st.row, { gap: 12 }]}>{hit.name ? <Found hit={hit} /> : <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon n="mail" size={26} color={C.coral} /></View>}<View style={{ flex: 1 }}><T s={20} f={F.bold} testID="hit">{hit.name ?? hit.email}</T><T s={15} c={C.mut}>{hit.name ? '@' + hit.username : 'Not in the app yet. The invitation waits until they create an account.'}</T></View></View><Btn kind="go" icon="mail" title={hit.name ? `Invite ${hit.name}` : 'Invite and send a message'} busy={busy} onPress={() => send(hit)} testID="sendinvite" /></Card>}</View>;
@@ -73,7 +97,7 @@ export function GroupPage({ go, who, openPlan }) {
   useEffect(() => setSeg(X.owner), [X.owner]);
   const own = X.owner, off = Object.entries(X.S.players).filter(([, p]) => p.off), linked = new Set(X.active.map(p => p.u).filter(Boolean)), loose = (ppl ?? []).filter(p => !linked.has(p.user_id));
   const close = () => { setSh(null); setE(''); setV(''); }, act = async (f, ok) => { setB(true); const r = await f(); setB(false); if (r?.error) return setE(r.error); close(); load(); if (ok) X.toast(ok); };
-  const invite = () => Share.share({ message: `Join our badminton group "${g.name}" in the Daily Badminton app.\nOpen the app, tap “Join my friends” and enter this group code: ${niceCode(g.code)}` }).catch(() => X.toast('Sharing is not available here.'));
+  const invite = () => send(X, `Join our badminton group "${g.name}" in the Daily Badminton app.\nGroup code: ${niceCode(g.code)}`, null, 'Tap to join:', true);
   const add = () => { if (addNames(X, v)) setV(''); };
   const tag = p => !g ? (p.g ? ['Guest', C.soft, C.mut] : null) : p.u && p.u === g.owner ? ['Owner', C.sun, C.ink] : p.u ? ['Member', '#e4f2ec', '#08694d'] : p.g ? ['Guest', C.soft, C.mut] : ['Not on the app', C.soft, C.mut];
   const Tag = ({ t }) => t && <View style={{ backgroundColor: t[1], borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={t[2]}>{t[0]}</T></View>;

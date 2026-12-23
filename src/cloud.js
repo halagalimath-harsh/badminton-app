@@ -40,7 +40,7 @@ export function CloudProvider({ children }) {
   const put = o => { ref.current = { ...ref.current, ...o }; setV(ref.current); const { user, name, groups, gid, link } = ref.current; if (user) AsyncStorage.setItem(K, JSON.stringify({ uid: user.id, name, groups, gid, link })).catch(() => {}); };
   const refresh = async () => {
     const id = ref.current.user?.id; if (!id) return;
-    const [p, g] = await Promise.all([sb.from('profiles').select('name,username').eq('id', id).maybeSingle(), sb.from('groups').select('id,name,code,owner,settings').order('created_at')]);
+    const [p, g] = await Promise.all([sb.from('profiles').select('*').eq('id', id).maybeSingle(), sb.from('groups').select('id,name,code,owner,settings').order('created_at')]);
     if (ref.current.user?.id !== id) return; if (p.error || g.error) { put({ fail: true }); return; }
     put({ fail: false, name: p.data?.name ?? 'Player', groups: g.data, gid: g.data.some(x => x.id === ref.current.gid) ? ref.current.gid : g.data[0]?.id ?? null });
     setUsername(p.data?.username ?? ''); loadFaces().catch(() => {}); loadInvites().catch(() => {});

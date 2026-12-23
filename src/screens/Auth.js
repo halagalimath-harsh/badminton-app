@@ -13,7 +13,7 @@ export function Hero({ h, children }) {
   return <View style={{ height: h + i.top, backgroundColor: C.hero, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Hall w={width} h={h + i.top} id="w" /><View><Shuttle size={Math.min(170, h * .42)} tilt={34} /></View>{children}</View>;
 }
 
-export default function Auth() {
+export default function Auth({ joining }) {
   const c = useCloud(), i = useSafeAreaInsets(), { height } = useWindowDimensions(), [m, setM] = useState('welcome'), [name, setN] = useState(''), [email, setE] = useState(''), [pw, setP] = useState(''), [code, setC] = useState(''), [show, setS] = useState(false), [er, setEr] = useState(''), [ok, setOk] = useState(''), [busy, setB] = useState(false);
   const go = x => { setM(x); setEr(''); setOk(''); setC(''); if (x !== 'verify') setP(''); }, mail = email.trim().toLowerCase();
   const run = async (check, f) => { const e = check(); setEr(e || ''); setOk(''); if (e || busy) return; setB(true); const r = await f(); setB(false); if (r?.error) setEr(r.error); return r; };
@@ -35,7 +35,7 @@ export default function Auth() {
   }[m];
   const msg = <>{!!er && <View style={{ backgroundColor: '#f8ebe8', borderRadius: 16, padding: 14 }}><T f={F.bold} c="#a82416" accessibilityLiveRegion="assertive" testID="err">{er}</T></View>}{!!ok && <T c={C.mint} f={F.bold}>{ok}</T>}</>;
   if (m === 'welcome') return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="light" /><ScrollView contentContainerStyle={{ flexGrow: 1 }}><Hero h={Math.min(height * .5, 430)} /><View style={{ flex: 1, justifyContent: 'space-between', gap: 20, padding: 24, paddingBottom: i.bottom + 24, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-    <View style={{ gap: 8 }}><T s={46} f={F.num} a="center">Daily Badminton</T><T s={18} c={C.mut} a="center">Scores, alarm and attendance for your daily badminton group.</T></View>
+    <View style={{ gap: 8 }}><T s={46} f={F.num} a="center">Daily Badminton</T><T s={18} c={C.mut} a="center" testID="why">{joining ? 'Your friends are waiting. Log in or create an account to open the group.' : 'Scores, alarm and attendance for your daily badminton group.'}</T></View>
     <View style={{ gap: 10 }}><Btn kind="go" title="Create account" onPress={() => go('signup')} testID="tosignup" /><Btn title="Log in" onPress={() => go('login')} testID="tologin" /></View></View></ScrollView></View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="dark" /><View style={{ width: '100%', maxWidth: 520, alignSelf: 'center', flex: 1 }}><Head title={P[0]} onBack={() => { c.setRecover(false); go(m === 'login' || m === 'signup' ? 'welcome' : 'login'); }} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 16, paddingBottom: i.bottom + 30 }}>{msg}{P[1]}</ScrollView></View></KeyboardAvoidingView>;
 }

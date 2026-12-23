@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
+import { send } from '../share';
 import { C, F } from '../theme';
 import { Icon } from '../art';
 import { Avatar, Btn, Card, H, Page, Sheet, T, Tap, st } from '../ui';
@@ -23,7 +24,7 @@ export default function Time({ go, openPlan }) {
   const X = useStore(), { S, name, plan } = X, [back, setBack] = useState(0), [see, setSee] = useState(null), [fix, setFix] = useState(null), days = useDays(X, back), W = weekTime(days.map(d => d.x)), dn = d => at(d, '12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
   if (!plan) return <Page title="Late start" onBack={() => go('me')} bar={false}><Card bg={C.sunL} style={{ gap: 12 }}><T s={22} f={F.head}>When do you play?</T><T>{X.owner ? 'Set the time first. Then the app shows how late you start each day.' : `Ask ${X.boss} to set the playing time first.`}</T>{X.owner && <Btn kind="go" title="Set time" onPress={openPlan} />}</Card></Page>;
   const lost = W.late + W.gap, x = see && days.find(d => d.d === see)?.x, title = back === 0 ? 'This week' : back === -1 ? 'Last week' : `${dn(days[0].d)} to ${dn(days[6].d)}`;
-  const share = () => Share.share({ message: [`*Late start, ${title.toLowerCase()}*`, `We lost ${min(lost)} on ${plural(W.n, 'day')}.`, `Before the first game: ${min(W.late)}`, `Between games: ${min(W.gap)}`, `Played: ${min(W.play)}`, '', ...days.filter(d => d.x).map(d => `${dn(d.d)}: ${d.x.known ? d.x.late ? `started ${d.x.late} min late` : 'started on time' : 'start not recorded'}`)].join('\n') }).catch(() => X.toast('Sharing is not available here.'));
+  const share = () => send(X, [`*Late start, ${title.toLowerCase()}*`, `We lost ${min(lost)} on ${plural(W.n, 'day')}.`, `Before the first game: ${min(W.late)}`, `Between games: ${min(W.gap)}`, `Played: ${min(W.play)}`, '', ...days.filter(d => d.x).map(d => `${dn(d.d)}: ${d.x.known ? d.x.late ? `started ${d.x.late} min late` : 'started on time' : 'start not recorded'}`)].join('\n'), 'time');
   const arrow = (d, off) => <Tap disabled={off} onPress={() => setBack(back + d)} testID={d < 0 ? 'wprev' : 'wnext7'} label={d < 0 ? 'Week before' : 'Week after'} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon n={d < 0 ? 'back' : 'right'} size={20} /></Tap>;
   const setStart = () => { const m = S.matches.filter(q => dayOf(q.ts) === see).sort((a, b) => a.ts - b.ts)[0]; if (m && fix < m.ts) { X.putMatch({ ...m, st: fix }); X.toast('Start time saved'); } else X.toast('The start must be before the first score.'); setFix(null); };
   return <Page title="Late start" onBack={() => go('me')} bar={false}><View style={[st.row, { justifyContent: 'space-between' }]}>{arrow(-1)}<T s={26} f={F.head}>{title}</T>{arrow(1, back === 0)}</View>

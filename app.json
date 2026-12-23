@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daily Badminton",
     "slug": "daily-badminton",
-    "version": "8.0.0",
+    "version": "8.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,7 @@
     "android": {
       "package": "com.halagalimath.dailybadminton",
       "adaptiveIcon": {
-        "backgroundColor": "#e8324f",
+        "backgroundColor": "#0b3d31",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

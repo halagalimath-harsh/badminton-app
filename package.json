@@ -1,6 +1,6 @@
 {
   "name": "daily-badminton",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "main": "index.js",
   "dependencies": {
     "@expo-google-fonts/barlow": "^0.4.1",

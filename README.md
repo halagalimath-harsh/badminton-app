@@ -52,6 +52,10 @@ npx eas-cli@latest build -p android --profile preview
 
 These APKs are for sharing with your group. Google Play needs `--profile production` and a Play developer account.
 
+## Links in shared messages
+
+Every shared message ends with a link. It opens the small page in `docs/`, and that page opens the app on the right group. The page needs GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/docs`. Reminders and invitations carry the group code, so a friend can also join with them. Results, attendance and money messages do not.
+
 ## iPhone: install it properly
 
 Apple requires a paid Apple Developer membership to put an app on iPhones, or on TestFlight and the App Store. With one:

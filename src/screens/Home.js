@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Share, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
 import { Crown, Icon, Trophy } from '../art';
@@ -8,7 +8,7 @@ import { Avatar, Btn, Card, Choice, Faces, H, Input, Page, Sheet, T, Tap, st } f
 import { addNames, dayOf, inRange, plural, today, uid, useStore } from '../store';
 import { useCloud } from '../cloud';
 import { CountUp, Rise, cheer } from '../motion';
-import { shareResult } from '../share';
+import { send, shareResult } from '../share';
 import { liveState, table } from '../rules';
 import { addMin, at, attendance, clock, forecast, keyOf, moment, nextGame } from '../plan';
 import { allowed } from '../alarm';
@@ -83,7 +83,7 @@ export default function Home({ go, edit, who, openPlan, openAlarm }) {
   const begin = () => { const late = plan && !extraDay && !games.length ? Math.round((Date.now() - at(day, plan.start)) / 6e4) : 0; X.setLive({ id: uid(), start: Date.now(), a: next.a, b: next.b, target: 21, best: 1, first: 'A', games: [''] }); setNow(new Date()); X.toast(late > 0 ? `Game started, ${late} min late` : 'Game started'); };
   const saved = (a, b) => { const g = over, stale = g.id && Date.now() - g.start > 45 * 6e4, win = a > b ? 'A' : 'B'; if (!stale) X.cameMany(day, [...g.a, ...g.b]); X.putMatch({ id: g.id ?? uid(), ts: stale ? g.start + 15 * 6e4 : Date.now(), ...(g.id && g.start ? { st: g.start } : {}), a: g.a, b: g.b, target: g.target, ...(g.cup ? { cup: g.cup, fx: g.fx } : {}), games: [{ a, b }] }); if (g.id) X.setLive(null); setOver(null); cheer({ ids: win === 'A' ? g.a : g.b, side: win, score: a + b === 1 ? '' : a > b ? `${a}–${b}` : `${b}–${a}` }); if (g.cup) go('cup'); };
   const change = () => { X.setting({ dbl: next ? next.a.length === 2 : true, best: 1, sel: next ? [...next.a, ...next.b] : hereIds.slice(0, 4) }); go('setup'); };
-  const remind = () => Share.share({ message: `Badminton ${dayName(day).toLowerCase()} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}.\nComing: ${yes.length ? yes.map(name).join(', ') : 'nobody yet'}${open.length ? `\nPlease answer: ${open.map(name).join(', ')}` : ''}` }).catch(() => X.toast('Sharing is not available here.'));
+  const remind = () => send(X, `Badminton ${dayName(day).toLowerCase()} at ${clock(plan.start)}${plan.place ? ', ' + plan.place : ''}.\nComing: ${yes.length ? yes.map(name).join(', ') : 'nobody yet'}${open.length ? `\nPlease answer: ${open.map(name).join(', ')}` : ''}`, null, 'Tap to answer:', true);
   const cupOn = X.cups.find(c => !c.off && now - c.ts < 3 * 864e5 && cupState(c, S.matches).winner === null);
   const two = (a, b) => <View style={{ flexDirection: 'row', gap: 10 }}>{a}{b}</View>, ring = plan ? nextAlarm(X) : undefined, bell = plan ? (S.set.wakeOn && ring ? alarmText(ring).split(', ')[1] : '') : undefined, my = X.me ? name(X.me) : '';
   const hero = { now, name: my, bell, onBell: openAlarm, onGroup: () => c.on && c.groups?.length > 1 ? setGrp(true) : go('group') };

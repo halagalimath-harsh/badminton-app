@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
+import { send } from '../share';
 import { C, F } from '../theme';
 import { Trophy } from '../art';
 import { Btn, Card, Confetti, Faces, Field, H, Page, Seg, Sheet, T, Tap, st } from '../ui';
@@ -16,7 +17,7 @@ export default function Cup({ go }) {
   const save = (a, b) => { X.putMatch({ id: uid(), ts: Date.now(), a: cup.teams[fx.a], b: cup.teams[fx.b], target: cup.target, cup: cup.id, fx: fx.key, games: [{ a, b }] }); setFx(null); X.toast('Result saved'); };
   const live = g => { if (S.live) return X.toast('Finish the game that is on first.'); X.setLive({ id: uid(), start: Date.now(), a: cup.teams[g.a], b: cup.teams[g.b], target: cup.target, best: 1, first: 'A', games: [''], cup: cup.id, fx: g.key }); go('live'); };
   const busy = S.live?.cup === cup.id ? S.live.fx : null;
-  const share = () => Share.share({ message: [`*${cup.name}*`, ...(s.winner !== null ? [`Winner: *${nm(s.winner)}*`] : []), ...s.rounds.flatMap(r => ['', r.name, ...r.games.map(g => `${nm(g.a)} ${g.r ? `${g.r.pts[g.a]}–${g.r.pts[g.b]}` : 'v'} ${nm(g.b)}`)])].join('\n') }).catch(() => X.toast('Sharing is not available here.'));
+  const share = () => send(X, [`*${cup.name}*`, ...(s.winner !== null ? [`Winner: *${nm(s.winner)}*`] : []), ...s.rounds.flatMap(r => ['', r.name, ...r.games.map(g => `${nm(g.a)} ${g.r ? `${g.r.pts[g.a]}–${g.r.pts[g.b]}` : 'v'} ${nm(g.b)}`)])].join('\n'), 'cup');
   const box = (g, big) => <View key={g.key} style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>{['a', 'b'].map((k, q) => { const w = g.r?.win === g[k] && g.r, i = g[k]; return <View key={k} style={[st.row, { gap: 10, paddingHorizontal: 12, paddingVertical: big ? 12 : 8, backgroundColor: big ? C[q ? 'B' : 'A'][1] : w ? C.sunL : '#fff', borderTopWidth: q && !big ? 1 : 0, borderColor: C.line }]}>{i !== null && <Faces ids={cup.teams[i]} players={S.players} size={big ? 42 : 30} />}<T s={big ? 19 : 16} f={w || big ? F.bold : F.body} c={big ? '#fff' : i === null ? C.mut : C.ink} style={{ flex: 1 }} numberOfLines={1}>{nm(i)}</T>{g.r && <T s={24} f={F.num}>{g.r.pts[i]}</T>}</View>; })}</View>;
   return <Page title={cup.name} onBack={() => go('me')} bar={false} right={<Btn icon="share" title="" onPress={share} style={{ minHeight: 46 }} />}>
     {s.winner !== null ? <Card bg={C.coral} style={{ alignItems: 'center', gap: 6, paddingVertical: 22 }}><Trophy size={110} /><T f={F.bold} c="#fff">Winners</T><T s={40} f={F.num} c="#fff" a="center" testID="champ">{nm(s.winner)}</T><Confetti /></Card>
