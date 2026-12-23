@@ -35,11 +35,13 @@ function shots(ms) {
   for (const m of ms) for (const g of m.games) if (g.sh && g.log) [...g.sh].forEach((c, i) => { const id = (g.log[i] === 'A' ? m.a : m.b)[c - 1]; if (id) o[id] = (o[id] || 0) + 1; });
   return o;
 }
+// Only the winner was saved, not the points. It is kept as 1-0, a score no real game can end with.
+export const noPts = m => m.games.every(g => g.a + g.b === 1);
 function winner(m){let a=0,b=0;for(const g of m.games)g.a>g.b?a++:b++;return a>b?'A':'B'}
 const exp=(x,y)=>1/(1+10**((y-x)/400)), avg=(ids,r)=>ids.reduce((n,i)=>n+(r[i]??1000),0)/ids.length;
 function ratings(ms){const r={},h={};for(const m of ms){const e=exp(avg(m.a,r),avg(m.b,r)),d=32*((winner(m)==='A'?1:0)-e);
   for(const i of m.a){r[i]=(r[i]??1000)+d;(h[i]??=[]).push(r[i])}for(const i of m.b){r[i]=(r[i]??1000)-d;(h[i]??=[]).push(r[i])}}return{r,h}}
-function table(ms){const T={};for(const m of ms){const w=winner(m);let a=0,b=0;for(const g of m.games){a+=g.a;b+=g.b}
+function table(ms){const T={};for(const m of ms){const w=winner(m);let a=0,b=0;if(!noPts(m))for(const g of m.games){a+=g.a;b+=g.b}
   for(const[s,ids,f,ag]of[['A',m.a,a,b],['B',m.b,b,a]])for(const i of ids){const x=T[i]??={id:i,n:0,w:0,pf:0,pa:0,form:[]};x.n++;x.pf+=f;x.pa+=ag;const W=s===w;if(W)x.w++;x.form.push(W)}}
   return Object.values(T).sort((x,y)=>y.w-x.w||y.w/y.n-x.w/x.n||(y.pf-y.pa)-(x.pf-x.pa))}
 function streak(form){let c=0,b=0;for(const f of form){c=f?c+1:0;b=Math.max(b,c)}return{best:b,now:c}}
@@ -65,7 +67,7 @@ export function records(ms, day, team) {
   const sh = Object.entries(shots(ms)).sort((a, b) => b[1] - a[1])[0];
   if (sh) people.push({ k: 'bolt', t: 'Most winning shots', ids: [sh[0]], s: `${team([sh[0]])} hit ${n(sh[1], 'winning shot', 'winning shots')}`, why: 'Counted when you tap who hit the winning shot' });
   let hi, big, close, back = { d: 0 }, run = { n: 0 };
-  for (const m of ms) for (const g of m.games) {
+  for (const m of ms) if (!noPts(m)) for (const g of m.games) {
     const aw = g.a > g.b, x = { m, h: Math.max(g.a, g.b), l: Math.min(g.a, g.b), w: aw ? m.a : m.b, v: aw ? m.b : m.a }; x.d = x.h - x.l;
     if (!hi || x.h > hi.h || (x.h === hi.h && x.l > hi.l)) hi = x;
     if (!big || x.d > big.d) big = x;
@@ -73,6 +75,7 @@ export function records(ms, day, team) {
     let a = 0, b = 0; for (const c of g.log || '') { c === 'A' ? a++ : b++; const d = aw ? b - a : a - b; if (d > back.d) back = { ...x, d, at: aw ? a + '–' + b : b + '–' + a }; }
     for (const r of (g.log || '').match(/A+|B+/g) || []) if (r.length > run.n) run = { n: r.length, w: r[0] === 'A' ? m.a : m.b, v: r[0] === 'A' ? m.b : m.a, m };
   }
+  if (!hi) return { people, games: [] };
   const vs = x => `${team(x.w)} beat ${team(x.v)} ${x.h}–${x.l}`;
   if (back.d >= 3) games.push({ k: 'run', t: 'Best fight back', ids: back.w, s: `${team(back.w)} ${back.w.length > 1 ? 'were' : 'was'} ${back.at} down and still won ${back.h}–${back.l}`, m: back.m });
   if (big !== close) games.push({ k: 'clock', t: 'Closest game', ids: close.w, s: vs(close), m: close.m });
@@ -90,6 +93,6 @@ function monthly(all, key, monthOf, dayOf, here = {}, skip = () => false) {
   const T = table(ms), was = ratings(all.filter(m => monthOf(m.ts) < key)).r, now = ratings(all.filter(m => monthOf(m.ts) <= key)).r;
   const up = T.filter(x => x.n >= 5 && !skip(x.id)).map(x => ({ id: x.id, d: Math.round(now[x.id] - (was[x.id] ?? 1000)) })).filter(x => x.d > 0).sort((a, b) => b.d - a.d)[0] || null;
   const pair = pairs(ms).filter(x => x.n >= 3 && x.w && !x.ids.some(skip)).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0] || null;
-  return { ms, days: open.size, att, top: T.find(x => !skip(x.id) && x.w) || null, up, pair, points: ms.flatMap(m => m.games).reduce((n, g) => n + g.a + g.b, 0) };
+  return { ms, days: open.size, att, top: T.find(x => !skip(x.id) && x.w) || null, up, pair, points: ms.filter(m => !noPts(m)).flatMap(m => m.games).reduce((n, g) => n + g.a + g.b, 0) };
 }
 export { monthly, winPoints, serving, serveFix, shots, CAP, other, over, replay, liveState, winner, exp as winChance, avg, ratings, table, streak, pairs, split };

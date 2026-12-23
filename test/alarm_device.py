@@ -46,14 +46,15 @@ sh('date 122318002026.00', ok=False); sh('cmd media_session volume --stream 4 --
 adb('install', '-r', sys.argv[1], t=300)
 if sdk >= 33: sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
 start = f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'
-sh(start); tap('tab-me'); tap('toplan'); tap('saveplan'); time.sleep(4)
+sh(start); find('tab-me'); time.sleep(6); tap('tab-me'); tap('togroup'); tap('toplan'); tap('saveplan'); time.sleep(4)
 a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
 
 sh('input keyevent 3'); q = sh('date +%m%d%Y').strip(); sh(f'date {q[:4]}2029{q[4:]}.40'); time.sleep(30)
 for _ in range(20):
     n = sh('dumpsys notification --noredact')
     if 'Are you coming tomorrow?' in n: break
-    time.sleep(3); check('evening question arrives', 'Are you coming tomorrow?' in n)
+    time.sleep(3)
+check('evening question arrives', 'Are you coming tomorrow?' in n)
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('question'); tap('Yes, I\u2019m coming'); time.sleep(4); check('tapping Yes opens the app', PKG in sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"'))
 tap('tab-me'); tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(8); r = soon()
 check('test alarm rings with the screen locked', all(r), r); time.sleep(25)

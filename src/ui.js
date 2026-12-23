@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, TINT, avColor } from './theme';
 import { Icon } from './art';
+import * as Haptics from 'expo-haptics';
 
 export const T = ({ s = 16, f = F.body, c = C.ink, a, style, children, ...p }) =>
   <Text maxFontSizeMultiplier={1.25} {...p} style={[{ fontFamily: f, fontSize: s, lineHeight: Math.round(s * (s > 24 ? 1.08 : 1.35)), color: c, textAlign: a }, style]}>{children}</Text>;
@@ -19,7 +20,7 @@ export function Tap({ onPress, style, children, label, disabled, scale = .96, ..
 const KIND = { go: [C.coral, '#fff'], dark: [C.ink, '#fff'], white: ['#fff', C.coral], soft: [C.soft, C.ink], blue: [C.blue, '#fff'] };
 export function Btn({ title, onPress, icon, kind = 'soft', style, outer, disabled, busy, testID }) {
   const [bg, col] = KIND[kind];
-  return <Tap onPress={onPress} disabled={disabled || busy} testID={testID} outer={outer} style={[st.btn, { backgroundColor: bg }, style]}>
+  return <Tap onPress={kind === 'go' && Platform.OS !== 'web' ? () => { Haptics.selectionAsync().catch(() => {}); onPress?.(); } : onPress} disabled={disabled || busy} testID={testID} outer={outer} style={[st.btn, { backgroundColor: bg }, style]}>
     {busy ? <ActivityIndicator color={col} /> : <>{icon && <Icon n={icon} size={20} color={col} w={2.4} />}<T f={F.bold} c={col} s={17} a="center" style={{ flexShrink: 1 }}>{title}</T></>}</Tap>;
 }
 
@@ -63,9 +64,9 @@ export function Sheet({ open, onClose, children }) {
 
 export const Input = ({ style, ...p }) => <TextInput placeholderTextColor="#767b91" selectionColor={C.coral} maxFontSizeMultiplier={1.25} {...p} style={[st.input, style]} />;
 
-export function Pop({ children, k, style }) { // springs whenever k changes
+export function Pop({ children, k, style, when = true }) { // springs whenever k changes
   const v = useRef(new Animated.Value(1)).current, first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } v.setValue(1.35); Animated.spring(v, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 4, tension: 120 }).start(); }, [k]);
+  useEffect(() => { if (first.current) { first.current = false; return; } if (!when) return; v.setValue(1.35); Animated.spring(v, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 4, tension: 120 }).start(); }, [k]);
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 export function Float({ children, style, by = 10 }) {

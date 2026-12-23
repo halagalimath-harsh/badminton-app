@@ -1,6 +1,6 @@
 name: Android APK
 on:
-  push: { branches: [main] }
+  push: { branches: [main, alarm-test] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -19,7 +19,14 @@ jobs:
         env: { CI: 1 }
       - name: Build
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-      - run: cp android/app/build/outputs/apk/release/app-release.apk daily-badminton.apk
+        run: ./gradlew assembleRelease --no-daemon -Pexpo.useLegacyPackaging=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: One small file for phones since about 2017, one that fits every phone
+        run: |
+          mv android/app/build/outputs/apk/release/app-release.apk daily-badminton-all-phones.apk
+          (cd android && ./gradlew assembleRelease --no-daemon -Pexpo.useLegacyPackaging=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true -PreactNativeArchitectures=arm64-v8a)
+          mv android/app/build/outputs/apk/release/app-release.apk daily-badminton.apk
+          ls -l *.apk; unzip -v daily-badminton.apk | sort -k3 -n -r | head -25; unzip -l daily-badminton-all-phones.apk | grep lib/ | awk '{print $4}' | cut -d/ -f2 | sort | uniq -c
       - uses: actions/upload-artifact@v4
         with: { name: daily-badminton-apk, path: daily-badminton.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: daily-badminton-all-phones, path: daily-badminton-all-phones.apk }

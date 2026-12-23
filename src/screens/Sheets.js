@@ -5,16 +5,17 @@ import { C, F, N_COLORS } from '../theme';
 import { Avatar, Btn, Card, Input, T, Tap, Tile, st } from '../ui';
 import { dayOf, niceDay, plural, useStore } from '../store';
 import { useCloud } from '../cloud';
-import { shots, streak, table, winner } from '../rules';
+import { noPts, shots, streak, table, winner } from '../rules';
 import { parse, scoreError } from './Score';
 
 export function EditMatch({ m, close }) {
-  const X = useStore(), [v, setV] = useState(m.games.map(g => [String(g.a), String(g.b)])), [er, setE] = useState('');
+  const X = useStore(), [v, setV] = useState(m.games.map(g => noPts(m) ? ['', ''] : [String(g.a), String(g.b)])), [er, setE] = useState('');
   const set = (i, k, t) => setV(v.map((r, j) => j === i ? r.map((x, l) => l === k ? t : x) : r));
   const save = () => { const gs = []; for (let i = 0; i < v.length; i++) { const [a, b] = v[i].map(parse), e = scoreError(a, b); if (e) return setE(e); const g = m.games[i]; gs.push(g.a === a && g.b === b ? g : { a, b }); }
     if (gs.filter(g => g.a > g.b).length * 2 === gs.length) return setE('Both sides won the same number of games. Check the scores.'); X.putMatch({ ...m, games: gs }); close(); X.toast('Score changed'); };
-  if (!X.canMatch(m)) return <><View><T s={30} f={F.head}>{X.team(winner(m) === 'A' ? m.a : m.b)} won</T><T c={C.mut}>{niceDay(dayOf(m.ts))}, {m.games.map(g => `${g.a}–${g.b}`).join(', ')}</T></View><Card><T testID="locked">This game is more than one day old. Only {X.boss}, the group owner, can change it.</T></Card><Btn kind="go" title="Close" onPress={close} /></>;
+  if (!X.canMatch(m)) return <><View><T s={30} f={F.head}>{X.team(winner(m) === 'A' ? m.a : m.b)} won</T><T c={C.mut}>{niceDay(dayOf(m.ts))}{noPts(m) ? '' : ', ' + m.games.map(g => `${g.a}–${g.b}`).join(', ')}</T></View><Card><T testID="locked">This game is more than one day old. Only {X.boss}, the group owner, can change it.</T></Card><Btn kind="go" title="Close" onPress={close} /></>;
   return <><View><T s={30} f={F.head}>Change this score</T><T c={C.mut}>{niceDay(dayOf(m.ts))}</T></View>
+    {noPts(m) && <Card style={{ gap: 10 }}><T testID="bare"><T f={F.bold}>{X.team(winner(m) === 'A' ? m.a : m.b)}</T> won. The points were not written. You can add them below.</T><Btn kind="white" title={`No, ${X.team(winner(m) === 'A' ? m.b : m.a)} won`} testID="flip" onPress={() => { X.putMatch({ ...m, games: m.games.map(g => ({ a: g.b, b: g.a })) }); close(); X.toast('Winner changed'); }} /></Card>}
     {v.map((r, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{['A', 'B'].map((s, k) => <Card key={s} bg={C[s][1]} style={{ flex: 1, gap: 8 }}><T f={F.bold} c="#fff" numberOfLines={2} style={{ minHeight: 44 }}>{X.team(k ? m.b : m.a)}</T><Input testID={`e${s}${i}`} accessibilityLabel={X.team(k ? m.b : m.a) + ' score'} value={r[k]} onChangeText={t => set(i, k, t)} keyboardType="number-pad" maxLength={2} style={{ fontFamily: F.num, fontSize: 42, textAlign: 'center' }} /></Card>)}</View>)}
     {!!er && <T f={F.bold} c={C.coral}>{er}</T>}<Btn kind="go" title="Save changes" onPress={save} testID="esave" /><Btn title="Delete this game" testID="edel" onPress={() => { X.delMatch(m.id); close(); X.toast('Game deleted', () => X.putMatch(m)); }} /></>;
 }
@@ -26,7 +27,7 @@ export function Profile({ id, close }) {
   let body = <T c={C.mut} a="center">No games yet.</T>;
   if (x) {
     const W = {}, V = {}; let hi = 0;
-    for (const m of ms) { const A = m.a.includes(id), won = winner(m) === (A ? 'A' : 'B'); for (const g of m.games) hi = Math.max(hi, A ? g.a : g.b); for (const [o, t] of [[W, A ? m.a : m.b], [V, A ? m.b : m.a]]) for (const i of t) if (i !== id) { const y = o[i] ??= { i, n: 0, w: 0 }; y.n++; if (won) y.w++; } }
+    for (const m of ms) { const A = m.a.includes(id), won = winner(m) === (A ? 'A' : 'B'); if (!noPts(m)) for (const g of m.games) hi = Math.max(hi, A ? g.a : g.b); for (const [o, t] of [[W, A ? m.a : m.b], [V, A ? m.b : m.a]]) for (const i of t) if (i !== id) { const y = o[i] ??= { i, n: 0, w: 0 }; y.n++; if (won) y.w++; } }
     const s = streak(x.form), bw = Object.values(W).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0], h = [1000, ...R.h[id]].slice(-30), lo = Math.min(...h), up = Math.max(...h), pt = h.map((v, i) => [4 + i * 292 / (h.length - 1), 74 - 62 * (v - lo) / (up - lo || 1)]), line = pt.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join('');
     body = <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{[[x.w, 'Won'], [x.n - x.w, 'Lost'], [Math.round(100 * x.w / x.n) + '%', 'Of games won'], [x.pf, 'Points made'], [hi, 'Most points'], [s.best, 'Wins in a row'], ...(shots(ms)[id] ? [[shots(ms)[id], 'Winning shots']] : [])].map(([v, l], k) => <Tile key={l} v={v} l={l} c={[2, 3, 0, 1, 0, 1, 2][k]} style={{ flexBasis: '30%', flexGrow: 1 }} />)}</View>
       <Card style={{ gap: 8 }}><View style={[st.row, { justifyContent: 'space-between' }]}><View style={{ flex: 1 }}><T f={F.bold}>Level</T><T s={14} c={C.mut}>Goes up when you win. It goes up more against strong players.</T></View><T s={30} f={F.num} c={C.blue}>{Math.round(R.r[id])}</T></View><Svg width="100%" height={80} viewBox="0 0 300 80" preserveAspectRatio="none"><Defs><LG id="pf" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.blue} stopOpacity=".45" /><Stop offset="1" stopColor={C.blue} stopOpacity="0" /></LG></Defs><Path d={`${line}L296 80L4 80Z`} fill="url(#pf)" /><Path d={line} stroke={C.blue} strokeWidth="3" fill="none" strokeLinejoin="round" /></Svg></Card>

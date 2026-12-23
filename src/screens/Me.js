@@ -4,6 +4,7 @@ import { C, F, TINT } from '../theme';
 import { Icon } from '../art';
 import { Avatar, Btn, Card, Field, H, Page, Row, Sheet, T, Tap, Tile, st } from '../ui';
 import { plural, useStore } from '../store';
+import { Rise } from '../motion';
 import { useCloud } from '../cloud';
 import Backup from './Backup';
 import { balances, money } from '../money';
@@ -23,7 +24,7 @@ export default function More({ go, openAlarm }) {
     ...(c.on ? [['pair', 'Find players', X.conf.city || S.set.city ? `Near ${S.set.city || X.conf.city}` : 'When you are short', 2, () => go('nearby'), 'tonear']] : []),
     ['me', 'My account', X.me ? X.name(X.me) : c.name || 'Settings', 0, () => go('account'), 'toaccount'],
   ];
-  return <Page title="More"><View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -6 }}>{tiles.map(([i, t, s, k, f, id]) => <Tap key={t} onPress={f} testID={id} label={`${t}. ${s}`} outer={{ width: '50%', padding: 6 }} style={{ backgroundColor: TINT[k][0], borderRadius: 26, padding: 16, minHeight: 142, justifyContent: 'space-between', gap: 10 }}><View style={{ width: 50, height: 50, borderRadius: 17, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon n={i} size={26} color={TINT[k][1]} w={2.4} /></View><View><T s={18} f={F.bold} numberOfLines={1} adjustsFontSizeToFit>{t}</T><T s={14} c={TINT[k][1]} numberOfLines={2}>{s}</T></View></Tap>)}</View></Page>;
+  return <Page title="More"><View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -6 }}>{tiles.map(([i, t, s, k, f, id], q) => <Rise key={t} n={q} style={{ width: '50%' }}><Tap onPress={f} testID={id} label={`${t}. ${s}`} outer={{ width: '100%', padding: 6 }} style={{ backgroundColor: TINT[k][0], borderRadius: 26, padding: 16, minHeight: 142, justifyContent: 'space-between', gap: 10 }}><View style={{ width: 50, height: 50, borderRadius: 17, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon n={i} size={26} color={TINT[k][1]} w={2.4} /></View><View><T s={18} f={F.bold} numberOfLines={1} adjustsFontSizeToFit>{t}</T><T s={14} c={TINT[k][1]} numberOfLines={2}>{s}</T></View></Tap></Rise>)}</View><Row icon="eye" title="How to use the app" onPress={() => go('help')} testID="tohelp" /></Page>;
 }
 
 export function Account({ go, who, link }) {
