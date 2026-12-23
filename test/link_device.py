@@ -10,8 +10,11 @@ threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', 8099), fun
 top = lambda: sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"')
 def texts():
     sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml')
-    try: return [(n.get('text') or n.get('content-desc') or '', n.get('bounds')) for n in ET.fromstring(x[x.index('<?xml'):]).iter('node')]
+    try: r = [(n.get('text') or n.get('content-desc') or '', n.get('bounds')) for n in ET.fromstring(x[x.index('<?xml'):]).iter('node')]
     except Exception: return []
+    no = next((b for t, b in r if t == 'No thanks'), None) # Chrome's own first-time pop-up
+    if no: x1, y1, x2, y2 = map(int, no.replace('][', ',').strip('[]').split(',')); sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}'); time.sleep(2); return []
+    return r
 def until(f, t=60):
     end = time.time() + t
     while time.time() < end:
