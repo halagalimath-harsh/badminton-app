@@ -5,6 +5,7 @@ import { C, F, N_COLORS } from '../theme';
 import { Avatar, Btn, Card, Input, T, Tap, Tile, st } from '../ui';
 import { dayOf, niceDay, plural, useStore } from '../store';
 import { useCloud } from '../cloud';
+import { AddMember } from './Groups';
 import { noPts, shots, streak, table, winner } from '../rules';
 import { parse, scoreError } from './Score';
 
@@ -17,7 +18,7 @@ export function EditMatch({ m, close }) {
   return <><View><T s={30} f={F.head}>Change this score</T><T c={C.mut}>{niceDay(dayOf(m.ts))}</T></View>
     {noPts(m) && <Card style={{ gap: 10 }}><T testID="bare"><T f={F.bold}>{X.team(winner(m) === 'A' ? m.a : m.b)}</T> won. The points were not written. You can add them below.</T><Btn kind="white" title={`No, ${X.team(winner(m) === 'A' ? m.b : m.a)} won`} testID="flip" onPress={() => { X.putMatch({ ...m, games: m.games.map(g => ({ a: g.b, b: g.a })) }); close(); X.toast('Winner changed'); }} /></Card>}
     {v.map((r, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{['A', 'B'].map((s, k) => <Card key={s} bg={C[s][1]} style={{ flex: 1, gap: 8 }}><T f={F.bold} c="#fff" numberOfLines={2} style={{ minHeight: 44 }}>{X.team(k ? m.b : m.a)}</T><Input testID={`e${s}${i}`} accessibilityLabel={X.team(k ? m.b : m.a) + ' score'} value={r[k]} onChangeText={t => set(i, k, t)} keyboardType="number-pad" maxLength={2} style={{ fontFamily: F.num, fontSize: 42, textAlign: 'center' }} /></Card>)}</View>)}
-    {!!er && <T f={F.bold} c={C.coral}>{er}</T>}<Btn kind="go" title="Save changes" onPress={save} testID="esave" /><Btn title="Delete this game" testID="edel" onPress={() => { X.delMatch(m.id); close(); X.toast('Game deleted', () => X.putMatch(m)); }} /></>;
+    {!!er && <T f={F.bold} c={C.bad}>{er}</T>}<Btn kind="go" title="Save changes" onPress={save} testID="esave" /><Btn title="Delete this game" testID="edel" onPress={() => { X.delMatch(m.id); close(); X.toast('Game deleted', () => X.putMatch(m)); }} /></>;
 }
 
 export function Profile({ id, close }) {
@@ -38,6 +39,7 @@ export function Profile({ id, close }) {
   return <><View style={{ alignItems: 'center', gap: 8 }}><Avatar p={p} size={96} ring={C.sun} /><T s={40} f={F.num}>{p.name}</T></View>{body}
     {may && <Card style={{ gap: 12 }}><T f={F.bold}>Change name or colour</T><View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Input value={nm} onChangeText={setN} maxLength={18} accessibilityLabel="Name" /></View><Btn kind="white" title="Save" onPress={rename} testID="prename" /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[...Array(N_COLORS)].map((_, k) => <Tap key={k} label={'Colour ' + (k + 1)} selected={p.c === k} onPress={() => X.putPlayer(id, { ...p, c: k })}><Avatar p={{ name: p.name, c: k }} size={38} ring={p.c === k ? C.ink : '#ffffff00'} /></Tap>)}</View></Card>}
+    {X.gid && X.owner && !p.u && !p.off && <Card style={{ gap: 12 }}><View><T s={20} f={F.head}>Bring {p.name} into the app</T><T s={15} c={C.mut}>{p.name} keeps this name and all past games.</T></View><AddMember g={c.group} player={id} name={p.name} onDone={close} /></Card>}
     {X.owner && id !== X.me && !p.off && <View style={{ gap: 10 }}>{!p.u && <Btn title={p.g ? 'Make a regular player' : 'Make a guest'} onPress={() => { const { g, ...q } = p; X.putPlayer(id, g ? q : { ...q, g: true }); X.toast(g ? 'Now a regular player' : 'Now a guest'); }} />}
-      {!sure ? <Btn title="Remove from group" onPress={() => setSure(true)} testID="premove" /> : <Card bg="#ffe4df" style={{ gap: 10 }}><T f={F.bold}>Remove {p.name}?</T><T s={15}>{p.u ? 'This person will not see the group any more. To stop them joining again, make a new group code.' : 'The name goes from the list.'} Past games stay.</T><Btn kind="go" title="Yes, remove" busy={busy} testID="preallyremove" onPress={async () => { if (p.u && X.gid) { setBusy(true); const r = await c.removeMember(X.gid, p.u); setBusy(false); if (r.error) return X.toast(r.error); } X.putPlayer(id, { ...p, off: true }); close(); X.toast(p.name + ' removed'); }} /></Card>}</View>}<Btn kind="go" title="Close" onPress={close} testID="pclose" /></>;
+      {!sure ? <Btn title="Remove from group" onPress={() => setSure(true)} testID="premove" /> : <Card bg="#f8ebe8" style={{ gap: 10 }}><T f={F.bold}>Remove {p.name}?</T><T s={15}>{p.u ? 'This person will not see the group any more. To stop them joining again, make a new group code.' : 'The name goes from the list.'} Past games stay.</T><Btn kind="go" title="Yes, remove" busy={busy} testID="preallyremove" onPress={async () => { if (p.u && X.gid) { setBusy(true); const r = await c.removeMember(X.gid, p.u); setBusy(false); if (r.error) return X.toast(r.error); } X.putPlayer(id, { ...p, off: true }); close(); X.toast(p.name + ' removed'); }} /></Card>}</View>}<Btn kind="go" title="Close" onPress={close} testID="pclose" /></>;
 }

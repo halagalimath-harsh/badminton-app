@@ -18,7 +18,7 @@ function Body({ onClose, openPlan }) {
   useEffect(() => { allowed(true).then(look); const a = AppState.addEventListener('change', x => x === 'active' && look()); return () => a.remove(); }, []);
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t); }, [left]);
   const test = async () => { if (await testAlarm(10)) setLeft(10); else X.toast('The alarm works only in the installed app.'); };
-  const fix = (bad, title, text, kind) => bad && <Card bg="#ffe4df" style={{ gap: 10 }}><T f={F.bold} c="#a82416">{title}</T><T s={15}>{text}</T><Btn kind="go" title="Open settings" onPress={() => openSettings(kind)} /></Card>;
+  const fix = (bad, title, text, kind) => bad && <Card bg="#f8ebe8" style={{ gap: 10 }}><T f={F.bold} c="#a82416">{title}</T><T s={15}>{text}</T><Btn kind="go" title="Open settings" onPress={() => openSettings(kind)} /></Card>;
   // High up, so that nobody misses it: what is blocked, and a way to try the alarm.
   const check = <>{s && fix(!s.allowed, 'Notifications are blocked', 'The alarm cannot ring until you allow notifications for this app.', 'notifications')}
     {s?.allowed && fix(!s.exact, 'Alarms are blocked', 'Allow “Alarms and reminders”, or the alarm may be late.', 'exact')}

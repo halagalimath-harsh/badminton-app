@@ -1,11 +1,11 @@
-// Bright and clean: white screens, big coral and blue blocks, sun yellow for serve and winners.
+// White screens and deep court green. Red and blue are only for the two teams, yellow only for winners.
 export const C = {
-  bg: '#ffffff', soft: '#f2f4f9', line: '#e6e8f0', ink: '#171a2b', mut: '#5d6279',
-  coral: '#e8402d', hero: '#f4503b', heroL: '#ff8a4d', blue: '#2563eb', sun: '#ffc24a', sunL: '#ffe9b0', mint: '#0b7a5a',
-  A: ['#ff6a4d', '#e8402d'], B: ['#3f86ff', '#2156e0'],
+  bg: '#ffffff', soft: '#f3f5f7', line: '#e3e7ec', ink: '#13201d', mut: '#5a6765',
+  coral: '#0c6b51', hero: '#0b3d31', heroL: '#125a47', blue: '#0f5c47', sun: '#f2c14e', sunL: '#fbf3dd', mint: '#0c6b51', bad: '#b93222', goL: '#dff0e9',
+  A: ['#cf4a35', '#b83a27'], B: ['#3566b8', '#28529b'],
 };
-export const TINT = [['#e6efff', '#1c4ec4'], ['#ffefd2', '#935000'], ['#dff7ec', '#08694d'], ['#ffe4df', '#b92a1a']];
+export const TINT = [['#eaf1f8', '#23528a'], ['#faf2df', '#7d5600'], ['#e4f2ec', '#0c5d47'], ['#f8ebe8', '#9d3323']];
 export const F = { num: 'BC800i', head: 'BC700', body: 'B500', bold: 'B700' };
-const AV = [['#ff9a6b', '#e8324f'], ['#3cc4ff', '#2563eb'], ['#ffc24a', '#e87a12'], ['#3fdca0', '#0b8a68'], ['#ff8fc4', '#d02a78'], ['#b49cff', '#6a45d8'], ['#6fdcf0', '#127f97'], ['#d9b27c', '#93602a']];
+const AV = ['#8c4a3c', '#35608f', '#94702c', '#2f7a5f', '#8a4a6e', '#5d5590', '#2f7484', '#75603f'];
 export const avColor = p => AV[(p?.c ?? 0) % AV.length];
 export const N_COLORS = AV.length;

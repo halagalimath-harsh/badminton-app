@@ -6,7 +6,7 @@ export function cleanMatch(m) {
   if (typeof m?.id !== 'string' || !Number.isFinite(m.ts) || !okIds(m.a) || !okIds(m.b) || !Array.isArray(m.games) || !m.games.length || m.games.length > 3 || !m.games.every(g => okScore(g?.a) && okScore(g?.b) && g.a !== g.b)) return null;
   return { id: m.id, ts: m.ts, ...(Number.isFinite(m.st) && m.st < m.ts ? { st: m.st } : {}), a: m.a, b: m.b, target: m.target, ...(typeof m.cup === 'string' && typeof m.fx === 'string' ? { cup: m.cup, fx: m.fx } : {}), games: m.games.map(g => /^[AB]+$/.test(g.log || '') ? { a: g.a, b: g.b, log: g.log, ...(/^[12e-]+$/.test(g.sh || '') && g.sh.length === g.log.length ? { sh: g.sh } : {}) } : { a: g.a, b: g.b }) };
 }
-export const cleanAtt = r => ({ c: typeof r?.coming === 'boolean' ? r.coming : null, h: r?.here_at && +new Date(r.here_at) || null });
+export const cleanAtt = r => ({ c: typeof r?.coming === 'boolean' ? r.coming : null, h: r?.here_at && +new Date(r.here_at) || null, ...(Number.isInteger(r?.late) ? { l: r.late } : {}) });
 export function cleanLive(L) {
   if (!L || typeof L.id !== 'string' || !okIds(L.a) || !okIds(L.b) || L.a.length !== L.b.length || ![11, 15, 21].includes(L.target) || !['A', 'B'].includes(L.first) || !Array.isArray(L.games) || !L.games.length || L.games.length > 3 || !L.games.every(g => typeof g === 'string' && /^[AB]{0,60}$/.test(g))) return null;
   const same = (x, y) => Array.isArray(x) && [...x].sort().join() === [...y].sort().join();

@@ -66,14 +66,14 @@ const loaded = !!X.S, has = !!X.plan;
     {!!note && view !== 'live' && <View style={{ backgroundColor: C.sunL, paddingVertical: 8, paddingHorizontal: 16, marginBottom: full ? 0 : 70 + i.bottom }}><T s={14} f={F.bold} a="center" testID="net">{note}</T></View>}
     {!full && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: '#fff', borderTopWidth: 1, borderColor: C.line }}>
       <View style={{ width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: i.bottom + 6, paddingTop: 6 }}>
-        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0]} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Pop k={view === t[0]} when={view === t[0]} style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: view === t[0] ? '#ffe4df' : '#ffffff' }}><Icon n={t[2]} color={view === t[0] ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /></Pop><T s={12} f={F.bold} maxFontSizeMultiplier={1.1} c={view === t[0] ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
+        {TABS.map(t => <Tap key={t[0]} outer={{ flex: 1 }} testID={'tab-' + t[0]} selected={view === t[0]} onPress={() => go(t[0])} style={{ alignItems: 'center', gap: 2, paddingVertical: 6, minHeight: 56 }}><Pop k={view === t[0]} when={view === t[0]} style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: view === t[0] ? C.goL : '#ffffff' }}><Icon n={t[2]} color={view === t[0] ? C.coral : C.mut} w={view === t[0] ? 2.6 : 2} /></Pop><T s={12} f={F.bold} maxFontSizeMultiplier={1.1} c={view === t[0] ? C.coral : C.mut} numberOfLines={1}>{t[1]}</T></Tap>)}
       </View></View>}
     <Sheet open={!!ed} onClose={() => setEd(null)}>{ed && <EditMatch key={ed.id} m={ed} close={() => setEd(null)} />}</Sheet>
     <Sheet open={!!pl} onClose={() => setPl(null)}>{pl && <Profile key={pl} id={pl} close={() => setPl(null)} />}</Sheet>
     <Moments /><Ringing />
     <AlarmSheet open={bell} onClose={() => setBell(false)} openPlan={() => setPlan(true)} />
     <PlanSheet open={plan} onClose={() => setPlan(false)} />
-    <LinkMe open={!!linking} isNew={!!c.link?.isNew && c.link.gid === X.gid} onDone={() => { setLink(false); c.linked(); }} />
+    <LinkMe open={!!linking} isNew={!!c.link?.isNew && c.link.gid === X.gid} onDone={() => { const first = c.link?.isNew; setLink(false); c.linked(); if (first) go('group'); }} />
     {X.msg && <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: i.bottom + 88, alignItems: 'center', zIndex: 20 }}><View accessibilityLiveRegion="polite" style={[st.row, st.lift, { backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 18, minHeight: 50, gap: 14, maxWidth: 560 }]}><T s={15} f={F.bold} c="#fff" style={{ flexShrink: 1, paddingVertical: 8 }}>{X.msg.text}</T>{X.msg.undo && <Tap testID="tundo" onPress={() => { X.closeToast(); X.msg.undo(); }} style={{ padding: 10 }}><T f={F.bold} s={15} c={C.sun}>Undo</T></Tap>}</View></View>}
   </View>;
 }

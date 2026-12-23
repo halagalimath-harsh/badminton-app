@@ -26,5 +26,5 @@ export function PlanSheet({ open, onClose }) {
 function PlanForm({ start, onDone }) {
   const X = useStore(), c = useCloud(), [p, set] = useState(start ?? NEW_PLAN), [busy, setB] = useState(false), [er, setE] = useState('');
   const save = async () => { const v = cleanPlan({ ...p, place: p.place.trim() }); const all = { ...X.conf, ...v }; if (!X.gid) X.setting({ plan: all }); else { setB(true); const r = await c.savePlan(X.gid, all); setB(false); if (r.error) return setE(r.error); } onDone(); X.toast('Saved for ' + (X.gid ? 'everyone in the group' : 'this phone')); };
-  return <><PlanFields p={p} set={set} more />{!!er && <T f={F.bold} c={C.coral}>{er}</T>}<Btn kind="go" title="Save" onPress={save} busy={busy} testID="saveplan" /></>;
+  return <><PlanFields p={p} set={set} more />{!!er && <T f={F.bold} c={C.bad}>{er}</T>}<Btn kind="go" title="Save" onPress={save} busy={busy} testID="saveplan" /></>;
 }

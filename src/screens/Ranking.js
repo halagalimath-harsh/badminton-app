@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { C, F, TINT } from '../theme';
-import { Crown, Icon, Player } from '../art';
+import { Crown, Icon, Shuttle } from '../art';
 import { Avatar, Btn, Card, Faces, H, Page, T, Tap, st } from '../ui';
 import { RANGES, dayOf, inRange, niceDay, plural, today, useStore } from '../store';
 import { Rise } from '../motion';
@@ -9,17 +9,17 @@ import { shareResult } from '../share';
 import { monthly, records, table } from '../rules';
 
 const Range = ({ X }) => <View style={{ flexDirection: 'row', gap: 6 }}>{RANGES.map(([v, l]) => { const on = v === X.S.set.range; return <Tap key={v} testID={'seg-' + v} selected={on} outer={{ flex: 1 }} onPress={() => X.setting({ range: v })} style={{ minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: on ? C.coral : C.line, backgroundColor: on ? C.coral : '#fff' }}><T s={15} f={F.bold} c={on ? '#fff' : C.mut} numberOfLines={1}>{l}</T></Tap>; })}</View>;
-const Empty = ({ go }) => <Card bg={C.sunL} style={{ alignItems: 'center', gap: 8, paddingTop: 20, paddingBottom: 28 }}><Player size={120} cheer shirt={C.coral} /><T s={30} f={F.num} a="center">No games here yet</T><T a="center">Write a score, and the winners show here.</T><Btn kind="go" title="Go to Today" onPress={() => go('home')} style={{ marginTop: 8, paddingHorizontal: 26 }} /></Card>;
+const Empty = ({ go }) => <Card bg={C.sunL} style={{ alignItems: 'center', gap: 8, paddingTop: 20, paddingBottom: 28 }}><Shuttle size={84} tilt={30} /><T s={30} f={F.num} a="center">No games here yet</T><T a="center">Write a score, and the winners show here.</T><Btn kind="go" title="Go to Today" onPress={() => go('home')} style={{ marginTop: 8, paddingHorizontal: 26 }} /></Card>;
 
 export default function Winners({ who, go }) {
-  const X = useStore(), { S, name, team } = X, r = S.set.range, ms = inRange(S.matches, r), tb = table(ms).filter(x => !S.players[x.id]?.g), pod = [tb[1], tb[0], tb[2]].map(x => x?.w ? x : null), step = [['#cfe0ff', 84], [C.sun, 122], ['#ffcabf', 60]];
+  const X = useStore(), { S, name, team } = X, r = S.set.range, ms = inRange(S.matches, r), tb = table(ms).filter(x => !S.players[x.id]?.g), pod = [tb[1], tb[0], tb[2]].map(x => x?.w ? x : null), step = [['#dfe5ec', 84], [C.sun, 122], ['#e6d3c3', 60]];
   const share = () => shareResult(X, r);
   return <Page title="Winners" right={tb.length > 0 && <Btn icon="share" title="Share" onPress={share} style={{ minHeight: 46 }} />}><Range X={X} />
     {!tb.length ? <Empty go={go} /> : <>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>{pod.map((x, k) => <Rise key={r + k} n={[4, 8, 0][k]} by={90} style={{ flex: 1 }}>{x && <Tap onPress={() => who(x.id)} testID="pod" style={{ alignItems: 'center', gap: 5 }}>
         {k === 1 && <Crown size={42} />}<Avatar p={S.players[x.id]} size={k === 1 ? 82 : 62} ring={step[k][0]} /><T f={F.bold} s={17} numberOfLines={1}>{name(x.id)}</T>
         <View style={{ alignSelf: 'stretch', height: step[k][1], backgroundColor: step[k][0], borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><T s={k === 2 ? 28 : 40} f={F.num}>{[2, 1, 3][k]}</T><T s={15} f={F.bold}>{x.w} won</T></View></Tap>}</Rise>)}</View>
-      <View>{tb.map((x, k) => { const me = x.id === X.me; return <Tap key={x.id} testID="rk" onPress={() => who(x.id)} scale={.98} style={[st.row, { gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.line, ...(me ? { backgroundColor: '#fff3f0', marginHorizontal: -20, paddingHorizontal: 20 } : {}) }]}>
+      <View>{tb.map((x, k) => { const me = x.id === X.me; return <Tap key={x.id} testID="rk" onPress={() => who(x.id)} scale={.98} style={[st.row, { gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.line, ...(me ? { backgroundColor: '#eef6f2', marginHorizontal: -20, paddingHorizontal: 20 } : {}) }]}>
         <T s={28} f={F.num} c={k < 3 ? C.coral : C.mut} style={{ width: 26 }}>{k + 1}</T><Avatar p={S.players[x.id]} size={46} /><T s={18} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{me ? 'You' : name(x.id)}</T>
         {[[x.w, 'won', '#08694d'], [x.n - x.w, 'lost', '#b92a1a']].map(([v, l, c]) => <View key={l} style={{ alignItems: 'center', width: 44 }}><T s={26} f={F.num} c={c}>{v}</T><T s={13} c={C.mut}>{l}</T></View>)}</Tap>; })}</View>
       <T s={15} c={C.mut} a="center">Most games won comes first. If equal, the one who lost less comes first. Guests are not counted.</T></>}

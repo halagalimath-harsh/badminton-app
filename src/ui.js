@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, TINT, avColor } from './theme';
 import { Icon } from './art';
@@ -24,13 +23,13 @@ export function Btn({ title, onPress, icon, kind = 'soft', style, outer, disable
     {busy ? <ActivityIndicator color={col} /> : <>{icon && <Icon n={icon} size={20} color={col} w={2.4} />}<T f={F.bold} c={col} s={17} a="center" style={{ flexShrink: 1 }}>{title}</T></>}</Tap>;
 }
 
-export const Avatar = ({ p, size = 44, ring }) => (
-  <View style={{ padding: ring ? 3 : 0, borderRadius: size, backgroundColor: ring || 'transparent' }}>
-    <LinearGradient colors={avColor(p)} start={{ x: .1, y: 0 }} end={{ x: .9, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', top: -size * .5, left: -size * .2, width: size * 1.4, height: size, borderRadius: size, backgroundColor: '#fff', opacity: .16 }} />
-      <Text allowFontScaling={false} style={{ fontFamily: F.num, fontSize: size * .5, color: '#fff', textShadowColor: '#0006', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 }, paddingRight: size * .04 }}>{initials(p?.name)}</Text>
-    </LinearGradient>
-  </View>);
+// Photos that people added themselves, by account id.
+export const FaceCtx = createContext({});
+export function Avatar({ p, size = 44, ring }) {
+  const img = useContext(FaceCtx)[p?.u];
+  return <View style={{ padding: ring ? Math.max(2, size * .045) : 0, borderRadius: size, backgroundColor: ring || 'transparent' }}><View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: avColor(p) }}>
+    {img ? <Image source={{ uri: img }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors testID="photo" /> : <Text allowFontScaling={false} style={{ fontFamily: F.bold, fontSize: size * .36, color: '#fff', letterSpacing: .5 }}>{initials(p?.name)}</Text>}</View></View>;
+}
 const initials = n => { const w = (n || '?').trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : [...w[0]].slice(0, 2).join('')).toUpperCase(); };
 
 export const Card = ({ style, children, bg = C.soft }) => <View style={[st.card, { backgroundColor: bg }, style]}>{children}</View>;
@@ -53,7 +52,7 @@ export const Row = ({ icon, title, sub, onPress, right, color = C.ink, testID })
 export function Sheet({ open, onClose, children }) {
   const i = useSafeAreaInsets(), { height } = useWindowDimensions();
   return <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: '#171a2b99' }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: '#13201d99' }}>
       <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={() => { Keyboard.dismiss(); onClose(); }} />
       <View style={{ width: '100%', maxWidth: 640, maxHeight: height * .9, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: '#fff' }}>
         <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5d8e3', marginTop: 10 }} />
@@ -76,14 +75,14 @@ export function Float({ children, style, by = 10 }) {
 }
 export function Confetti() {
   const { width, height } = useWindowDimensions();
-  const [bits] = useState(() => [...Array(36)].map((_, i) => ({ x: Math.random(), d: Math.random() * 900, r: 200 + Math.random() * 700, w: 7 + Math.random() * 7, c: [C.sun, '#fff', '#7fd8ff', '#ffe9b0', '#5ff0b0'][i % 5], v: new Animated.Value(0) })));
+  const [bits] = useState(() => [...Array(26)].map((_, i) => ({ x: Math.random(), d: Math.random() * 900, r: 200 + Math.random() * 700, w: 5 + Math.random() * 4, c: [C.sun, '#fff', '#f7dc97'][i % 3], v: new Animated.Value(0) })));
   useEffect(() => { const a = Animated.parallel(bits.map(b => Animated.timing(b.v, { toValue: 1, delay: b.d, duration: 2600, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }))); a.start(); return () => a.stop(); }, []);
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bits.map((b, i) => <Animated.View key={i} style={{ position: 'absolute', left: b.x * width, top: -20, width: b.w, height: b.w * 1.6, borderRadius: 2, backgroundColor: b.c, transform: [{ translateY: b.v.interpolate({ inputRange: [0, 1], outputRange: [0, height + 60] }) }, { rotate: b.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', b.r + 'deg'] }) }] }} />)}</View>;
 }
 
 export const st = StyleSheet.create({
   btn: { borderRadius: 18, minHeight: 54, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-  lift: { shadowColor: '#171a2b', shadowOpacity: .14, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  lift: { shadowColor: '#13201d', shadowOpacity: .14, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   card: { borderRadius: 24, padding: 16, overflow: 'hidden' },
   seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: 16, padding: 4 }, segi: { flex: 1, minHeight: 44, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   input: { minHeight: 54, borderRadius: 16, borderWidth: 1.5, borderColor: '#c9cddb', backgroundColor: '#fff', color: C.ink, fontFamily: F.body, fontSize: 17, paddingHorizontal: 15, paddingVertical: 10 },
@@ -92,3 +91,9 @@ export const st = StyleSheet.create({
 
 export const Field = ({ label, right, ...p }) => <View style={{ gap: 6 }}><T s={15} f={F.bold}>{label}</T><View><Input accessibilityLabel={label} {...p} style={right && { paddingRight: 70 }} />{right && <View style={{ position: 'absolute', right: 4, top: 4 }}>{right}</View>}</View></View>;
 export const Faces = ({ ids, players, size = 36, ring = '#fff' }) => <View style={st.row}>{ids.map((i, k) => <View key={i} style={{ marginLeft: k ? -size * .3 : 0 }}><Avatar p={players[i]} size={size} ring={ring} /></View>)}</View>;
+
+// Two or more answers in one control. The chosen one fills with colour, and tapping another moves the choice.
+export function Choice({ opts, value, onChange, dark }) {
+  return <View style={{ flexDirection: 'row', gap: 6, padding: 6, borderRadius: 22, backgroundColor: dark ? '#00000038' : C.soft }}>{opts.map(([v, l, icon, id, bg = C.coral]) => { const on = v === value; return <Tap key={String(v)} testID={id} selected={on} label={l} outer={{ flex: 1 }} onPress={() => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); if (!on) onChange(v); }} style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 58, borderRadius: 17, paddingHorizontal: 6, backgroundColor: on ? (dark ? '#fff' : bg) : dark ? '#ffffff14' : '#fff' }]}>
+    <Pop k={on} when={on}><View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? bg : '#ffffff40') : 'transparent', borderWidth: on ? 0 : 2, borderColor: dark ? '#ffffff90' : '#b9c2c0' }}>{on && <Icon n={icon} size={15} color="#fff" w={3.4} />}</View></Pop><T s={17} f={F.bold} c={on ? (dark ? C.ink : '#fff') : dark ? '#fff' : C.ink} numberOfLines={1}>{l}</T></Tap>; })}</View>;
+}

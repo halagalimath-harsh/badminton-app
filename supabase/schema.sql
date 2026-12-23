@@ -345,6 +345,115 @@ end $$;
 revoke execute on function public.is_owner(uuid), public.guard_players(), public.guard_matches(), public.guard_attendance(), public.guard_extras(), public.next_owner(), public.group_people(uuid), public.remove_member(uuid, uuid), public.pass_owner(uuid, uuid), public.new_code(uuid), public.delete_group(uuid) from public, anon, authenticated;
 grant execute on function public.is_owner(uuid), public.group_people(uuid), public.remove_member(uuid, uuid), public.pass_owner(uuid, uuid), public.new_code(uuid), public.delete_group(uuid) to authenticated;
 
+-- Usernames, photos, invitations, and "I will be late".
+alter table public.attendance add column if not exists late smallint check (late between 0 and 60);
+alter table public.profiles add column if not exists username text;
+do $$ begin alter table public.profiles add constraint profiles_username_ok check (username ~ '^[a-z0-9_.]{3,20}$'); exception when duplicate_object then null; end $$;
+create unique index if not exists profiles_username on public.profiles (username);
+create or replace function public.free_username(n text) returns text language plpgsql security definer set search_path = '' as $$
+declare b text := left(regexp_replace(lower(n), '[^a-z0-9]', '', 'g'), 14); u text; i int := 1;
+begin
+  if char_length(b) < 3 then b := 'player' || b; end if;
+  u := b; while exists (select 1 from public.profiles where username = u) loop i := i + 1; u := b || i; end loop;
+  return u;
+end $$;
+do $$ declare r record; begin for r in select id, name from public.profiles where username is null order by created_at loop update public.profiles set username = public.free_username(r.name) where id = r.id; end loop; end $$;
+create or replace function public.new_user() returns trigger language plpgsql security definer set search_path = '' as $$
+declare n text := left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), 'Player'), 18);
+begin
+  begin insert into public.profiles (id, name, username) values (new.id, n, public.free_username(n)) on conflict (id) do nothing;
+  exception when unique_violation then insert into public.profiles (id, name) values (new.id, n) on conflict do nothing; end; -- two at the same moment
+  return new;
+end $$;
+create or replace function public.set_username(u text) returns text language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(leading '@' from trim(u)));
+begin
+  if auth.uid() is null then raise exception 'Log in first'; end if;
+  if v !~ '^[a-z0-9_.]{3,20}$' then raise exception 'Use 3 to 20 letters or numbers, with no spaces'; end if;
+  begin update public.profiles set username = v where id = auth.uid(); exception when unique_violation then raise exception 'Someone already has this username'; end;
+  return v;
+end $$;
+
+-- A small square photo that each person adds for themselves. Only people in the same group can see it.
+create table if not exists public.faces (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  img text not null check (char_length(img) <= 60000 and img ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'),
+  updated_at timestamptz not null default now()
+);
+create or replace function public.shares_group(who uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.members a join public.members b on b.group_id = a.group_id where a.user_id = auth.uid() and b.user_id = who) $$;
+alter table public.faces enable row level security;
+revoke all on public.faces from anon, authenticated;
+grant select on public.faces to authenticated;
+drop policy if exists look on public.faces;
+create policy look on public.faces for select to authenticated using (user_id = (select auth.uid()) or public.shares_group(user_id));
+create or replace function public.set_face(photo text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Log in first'; end if;
+  if photo is null then delete from public.faces where user_id = auth.uid(); return; end if;
+  insert into public.faces (user_id, img) values (auth.uid(), photo) on conflict (user_id) do update set img = excluded.img, updated_at = now();
+end $$;
+
+-- The owner invites a person by username or email. It waits in their app until they answer, also when they make their account later.
+create table if not exists public.invites (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  user_id uuid references auth.users (id) on delete cascade,
+  email text check (char_length(email) <= 254),
+  player_id text check (char_length(player_id) <= 40),
+  by_user uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  check ((user_id is null) <> (email is null)), unique (group_id, user_id), unique (group_id, email)
+);
+create index if not exists invites_user on public.invites (user_id);
+create index if not exists invites_email on public.invites (email);
+alter table public.invites enable row level security;
+revoke all on public.invites from anon, authenticated;
+
+-- Only a whole username or a whole email finds someone. There is no way to browse people.
+create or replace function public.find_person(q text) returns table (user_id uuid, name text, username text, img text) language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(leading '@' from trim(q)));
+begin
+  if not exists (select 1 from public.groups where owner = auth.uid()) then raise exception 'Only the group owner can do this'; end if;
+  perform pg_sleep(0.3);
+  return query select p.id, p.name, p.username, f.img from public.profiles p join auth.users u on u.id = p.id left join public.faces f on f.user_id = p.id where p.username = v or lower(u.email) = v limit 1;
+end $$;
+create or replace function public.known_people(g uuid) returns table (user_id uuid, name text, username text) language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.username from public.profiles p where public.is_owner(g) and p.id <> auth.uid() and public.shares_group(p.id)
+    and not exists (select 1 from public.members where group_id = g and user_id = p.id) and not exists (select 1 from public.invites i where i.group_id = g and i.user_id = p.id) order by p.name limit 30 $$;
+create or replace function public.invite_person(g uuid, q text, player text default null) returns text language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(leading '@' from trim(q))); who uuid;
+begin
+  if not public.is_owner(g) then raise exception 'Only the group owner can do this'; end if;
+  if (select count(*) from public.invites where group_id = g) >= 30 then raise exception 'You already have 30 open invitations'; end if;
+  select p.id into who from public.profiles p join auth.users u on u.id = p.id where p.username = v or lower(u.email) = v limit 1;
+  if who is not null and exists (select 1 from public.members where group_id = g and user_id = who) then raise exception 'You already have this person in the group'; end if;
+  if who is null and v !~ '^\S+@\S+\.\S+$' then raise exception 'No one has this username'; end if;
+  insert into public.invites (group_id, user_id, email, player_id, by_user) values (g, who, case when who is null then v end, player, auth.uid()) on conflict do nothing;
+  return case when who is null then 'new' else 'known' end;
+end $$;
+create or replace function public.group_invites(g uuid) returns table (id uuid, label text, player_id text) language sql stable security definer set search_path = '' as $$
+  select i.id, coalesce(p.name, i.email), i.player_id from public.invites i left join public.profiles p on p.id = i.user_id where i.group_id = g and public.is_owner(g) order by i.created_at $$;
+create or replace function public.cancel_invite(i uuid) returns void language sql security definer set search_path = '' as $$
+  delete from public.invites where id = i and public.is_owner(group_id) $$;
+create or replace function public.my_invites() returns table (id uuid, group_name text, from_name text, people bigint) language sql stable security definer set search_path = '' as $$
+  select i.id, g.name, coalesce(p.name, 'A friend'), (select count(*) from public.members m where m.group_id = g.id) from public.invites i join public.groups g on g.id = i.group_id left join public.profiles p on p.id = i.by_user
+  where i.user_id = auth.uid() or i.email = (select lower(u.email) from auth.users u where u.id = auth.uid()) order by i.created_at desc limit 10 $$;
+create or replace function public.answer_invite(i uuid, yes boolean) returns public.groups language plpgsql security definer set search_path = '' as $$
+declare v public.invites; g public.groups;
+begin
+  delete from public.invites x where x.id = i and (x.user_id = auth.uid() or x.email = (select lower(u.email) from auth.users u where u.id = auth.uid())) returning * into v;
+  if v.id is null then raise exception 'You already answered, or the invitation was taken back'; end if;
+  if not yes then return null; end if;
+  insert into public.members (group_id, user_id) values (v.group_id, auth.uid()) on conflict do nothing;
+  if v.player_id is not null and not exists (select 1 from public.players where group_id = v.group_id and data ->> 'u' = auth.uid()::text) then
+    update public.players set data = (data - 'g') || jsonb_build_object('u', auth.uid()::text) where group_id = v.group_id and id = v.player_id and not data ? 'u'; end if;
+  select * into g from public.groups where id = v.group_id;
+  return g;
+end $$;
+revoke execute on function public.free_username(text), public.set_username(text), public.shares_group(uuid), public.set_face(text), public.find_person(text), public.known_people(uuid), public.invite_person(uuid, text, text), public.group_invites(uuid), public.cancel_invite(uuid), public.my_invites(), public.answer_invite(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.set_username(text), public.shares_group(uuid), public.set_face(text), public.find_person(text), public.known_people(uuid), public.invite_person(uuid, text, text), public.group_invites(uuid), public.cancel_invite(uuid), public.my_invites(), public.answer_invite(uuid, boolean) to authenticated;
+
 -- Live updates to every phone in the group.
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

@@ -7,7 +7,7 @@ import * as Speech from 'expo-speech';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
-import { Icon, Player, Shuttle, Trophy } from '../art';
+import { Icon, Shuttle, Trophy } from '../art';
 import { Avatar, Bg, Btn, Confetti, Float, Pop, Sheet, T, Tap, st } from '../ui';
 import { uid, useStore } from '../store';
 import Score from './Score';
@@ -52,7 +52,7 @@ function Half({ s, g, onPoint, single }) {
     return <View key={i} style={{ flex: 1, padding: small ? 8 : 12, backgroundColor: sv ? '#ffffff30' : 'transparent', justifyContent: s === 'A' ? 'flex-end' : 'flex-start', alignItems: (s === 'A') === (i === 0) ? 'flex-end' : 'flex-start' }}>
       {id && <View style={{ gap: 5, alignItems: (s === 'A') === (i === 0) ? 'flex-end' : 'flex-start', flexDirection: s === 'A' ? 'column-reverse' : 'column' }}>
         <View style={[st.row, { gap: 8, flexDirection: (s === 'A') === (i === 0) ? 'row-reverse' : 'row' }]}><Avatar p={X.S.players[id]} size={42} ring={on ? C.sun : '#ffffff80'} /><T f={F.bold} s={18} c="#fff" numberOfLines={1} style={{ maxWidth: 110 }}>{X.name(id)}</T></View>
-        {on && <View style={[st.row, { backgroundColor: sv ? C.sun : '#171a2bb0', borderRadius: 20, paddingLeft: sv ? 4 : 11, paddingRight: 11, paddingVertical: 2, gap: 2 }]}>{sv && <Shuttle size={24} tilt={20} />}<T s={15} f={F.bold} c={sv ? C.ink : '#fff'}>{sv ? 'Serve' : 'Receive'}</T></View>}
+        {on && <View style={[st.row, { backgroundColor: sv ? C.sun : '#13201db0', borderRadius: 20, paddingLeft: sv ? 4 : 11, paddingRight: 11, paddingVertical: 2, gap: 2 }]}>{sv && <Shuttle size={24} tilt={20} />}<T s={15} f={F.bold} c={sv ? C.ink : '#fff'}>{sv ? 'Serve' : 'Receive'}</T></View>}
       </View>}</View>; };
   return <Pressable testID={'pt' + s} accessibilityRole="button" accessibilityLabel={`Point to ${X.team(ids)}. Score ${g[s]}`} onPress={() => onPoint(s)} style={({ pressed }) => ({ flex: 1, opacity: pressed ? .86 : 1 })}>
     <LinearGradient colors={C[s]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, flexDirection: 'row', borderRadius: 28, overflow: 'hidden' }}>
@@ -97,7 +97,7 @@ export default function Live({ go }) {
   const past = S.gs.filter(x => x.over);
   if (g.over) return <View style={{ flex: 1, backgroundColor: C[g.win][1], overflow: 'hidden' }}><ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: i.top + 16, paddingBottom: i.bottom + 18, paddingHorizontal: 20, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 16 }}>
-      <View style={{ width: ph * 1.25, height: ph * 1.25, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ position: 'absolute', bottom: 0, width: ph * 1.06, height: ph * 1.06, borderRadius: ph, backgroundColor: '#ffffff2e' }} /><Player cheer size={ph * .8} /><View style={{ position: 'absolute', left: -4, bottom: 0 }}><Trophy size={ph * .42} /></View></View>
+      <View style={{ width: ph * 1.25, height: ph * 1.25, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ position: 'absolute', bottom: 0, width: ph * 1.06, height: ph * 1.06, borderRadius: ph, backgroundColor: '#ffffff2e' }} /><Trophy size={ph * .8} /></View>
       <T s={18} f={F.bold} c="#fff">{S.done ? 'Winners' : `Game ${L.games.length} won by`}</T><T s={46} f={F.num} c="#fff" a="center">{X.team(ids(g.win))}</T>
       <View style={{ backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 22, paddingVertical: 6 }}><T s={past.length > 2 ? 34 : 52} f={F.num} c={C[g.win][1]}>{past.map(x => `${x.A}–${x.B}`).join('   ')}</T></View><T c="#fff" a="center" f={F.bold}>Against {X.team(ids(other(g.win)))}</T></View>
     <View style={{ gap: 10 }}>{S.done ? <><Btn kind="white" title="Save score" onPress={() => finish(false)} testID="save" />{!L.cup && <Btn kind="dark" title="Same teams again" onPress={() => finish(true)} testID="rematch" />}</> : <Btn kind="white" title={`Start game ${L.games.length + 1}`} onPress={() => up({ games: [...L.games, ''] })} testID="nextg" />}<Tap onPress={undo} testID="undo" style={[st.row, { justifyContent: 'center', gap: 8, minHeight: 46 }]}><Icon n="undo" size={20} color="#fff" /><T f={F.bold} c="#fff">Take back last point</T></Tap></View></ScrollView>

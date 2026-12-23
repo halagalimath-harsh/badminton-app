@@ -6,7 +6,7 @@ import { Icon } from '../art';
 import { Avatar, Bg, Btn, H, Head, Seg, Sheet, T, Tap, st } from '../ui';
 import { dayOf, inRange, niceDay, today, uid, useStore } from '../store';
 import Score from './Score';
-import { burst, cheer } from '../motion';
+import { cheer } from '../motion';
 import { moment, nextGame } from '../plan';
 import { avg, table, winChance } from '../rules';
 
@@ -17,7 +17,7 @@ export default function Setup({ go, past }) {
   const played = Object.fromEntries(table(inRange(S.matches, 'today')).map(x => [x.id, x.n])), put = s => X.setting({ sel: s });
   const pick = id => { const s = [...sel], k = s.indexOf(id); if (k >= 0) s[k] = null; else { const e = s.indexOf(null); if (e < 0) return X.toast('The court is full. First tap a player on it to take them out.'); s[e] = id; } put(s); };
   const pa = full && S.matches.length ? Math.round(100 * winChance(avg(A, R.r), avg(B, R.r))) : null;
-  const start = () => { if (S.live) { X.toast('A game is already on in this group.'); return go('live'); } X.setLive({ id: uid(), start: Date.now(), a: A, b: B, target, best, first: 'A', games: [''] }); X.setting({ sel: [] }); burst('Play!'); go(best === 3 ? 'live' : 'home'); };
+  const start = () => { if (S.live) { X.toast('A game is already on in this group.'); return go('live'); } X.setLive({ id: uid(), start: Date.now(), a: A, b: B, target, best, first: 'A', games: [''] }); X.setting({ sel: [] }); go(best === 3 ? 'live' : 'home'); };
   const day = [moment(X.plan).day, today()].find(d => Object.keys(X.hereAt(d)).length) ?? today(), here = X.hereAt(day), some = Object.keys(here).length > 1, [all, setAll] = useState(!some), list = X.active.filter(p => all || here[p.id] || sel.includes(p.id));
   const mix = () => { if (full && !dbl) return put([sel[1], sel[0]]); if (full) { const [p, q, s, t] = sel; return put([p, s, t, q]); } const g = nextGame({ here: some ? here : Object.fromEntries(X.active.map((p, k) => [p.id, k])), games: inRange(S.matches, 'today'), r: R.r, rot: X.plan?.rot }); g && g.a.length === h ? put([...g.a, ...g.b]) : X.toast(`Tap ${n} players to begin.`); };
   const ts = () => { if (!ago) return Date.now(); const d = new Date(), t = X.plan ? X.plan.start : '20:00'; return +new Date(d.getFullYear(), d.getMonth(), d.getDate() - ago, +t.slice(0, 2), +t.slice(3) + 1) + Date.now() % 3e6; };

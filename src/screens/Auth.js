@@ -3,17 +3,14 @@ import { KeyboardAvoidingView, ScrollView, View, useWindowDimensions } from 'rea
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
-import { Player, Shuttle } from '../art';
-import { Btn, Field, Float, Head, T, Tap } from '../ui';
+import { Shuttle } from '../art';
+import { Hall } from '../scene';
+import { Btn, Field, Head, T, Tap } from '../ui';
 import { useCloud } from '../cloud';
 
 export function Hero({ h, children }) {
-  const i = useSafeAreaInsets(), s = h * .5;
-  return <View style={{ height: h + i.top, backgroundColor: C.hero, borderBottomLeftRadius: 38, borderBottomRightRadius: 38, overflow: 'hidden' }}>
-    <View style={{ position: 'absolute', alignSelf: 'center', top: i.top + h * .14, width: h * 1.2, height: h * 1.2, borderRadius: h, backgroundColor: C.heroL }} />
-    <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: h * .16, backgroundColor: C.blue }} /><View style={{ position: 'absolute', bottom: h * .16, left: 0, right: 0, height: 4, backgroundColor: '#fff' }} />
-    <View style={{ position: 'absolute', bottom: h * .05, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: h * .1 }}><Player size={s} /><Player size={s} flip shirt={C.ink} shorts={C.blue} skin="#e0a27a" hair="#3b1c12" /></View>
-    <Float style={{ position: 'absolute', alignSelf: 'center', top: i.top + h * .1 }}><Shuttle size={h * .17} tilt={-30} /></Float>{children}</View>;
+  const i = useSafeAreaInsets(), { width } = useWindowDimensions();
+  return <View style={{ height: h + i.top, backgroundColor: C.hero, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Hall w={width} h={h + i.top} id="w" /><View><Shuttle size={Math.min(170, h * .42)} tilt={34} /></View>{children}</View>;
 }
 
 export default function Auth() {
@@ -36,7 +33,7 @@ export default function Auth() {
     forgot: ['Forgot password', <><T c={C.mut}>We will email you a code to set a new one.</T>{E1}<Btn kind="go" title="Send code" onPress={sendCode} busy={busy} /></>],
     reset: ['New password', <>{codeF}{pass('New password, 8 characters or more', true, reset)}<Btn kind="go" title="Save new password" onPress={reset} busy={busy} />{link('Send a new code', () => go('forgot'))}</>],
   }[m];
-  const msg = <>{!!er && <View style={{ backgroundColor: '#ffe4df', borderRadius: 16, padding: 14 }}><T f={F.bold} c="#a82416" accessibilityLiveRegion="assertive" testID="err">{er}</T></View>}{!!ok && <T c={C.mint} f={F.bold}>{ok}</T>}</>;
+  const msg = <>{!!er && <View style={{ backgroundColor: '#f8ebe8', borderRadius: 16, padding: 14 }}><T f={F.bold} c="#a82416" accessibilityLiveRegion="assertive" testID="err">{er}</T></View>}{!!ok && <T c={C.mint} f={F.bold}>{ok}</T>}</>;
   if (m === 'welcome') return <View style={{ flex: 1, backgroundColor: '#fff' }}><StatusBar style="light" /><ScrollView contentContainerStyle={{ flexGrow: 1 }}><Hero h={Math.min(height * .5, 430)} /><View style={{ flex: 1, justifyContent: 'space-between', gap: 20, padding: 24, paddingBottom: i.bottom + 24, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
     <View style={{ gap: 8 }}><T s={46} f={F.num} a="center">Daily Badminton</T><T s={18} c={C.mut} a="center">Scores, alarm and attendance for your daily badminton group.</T></View>
     <View style={{ gap: 10 }}><Btn kind="go" title="Create account" onPress={() => go('signup')} testID="tosignup" /><Btn title="Log in" onPress={() => go('login')} testID="tologin" /></View></View></ScrollView></View>;

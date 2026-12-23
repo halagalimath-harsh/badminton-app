@@ -98,7 +98,7 @@ internal object Alarms {
     if (loud && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) b.setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
       .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
-      .setOngoing(true).setShowWhen(true).setColor(0xFFE8402D.toInt())
+      .setOngoing(true).setShowWhen(true).setColor(0xFF0C6B51.toInt())
       .addAction(Notification.Action.Builder(null, "Stop", send(c, 7002, STOP)).build())
       .addAction(Notification.Action.Builder(null, "5 more minutes", send(c, 7003, LATER, title, body)).build())
     openApp(c)?.let { b.setContentIntent(it).setFullScreenIntent(it, true) }

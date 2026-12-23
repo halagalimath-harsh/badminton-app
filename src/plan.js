@@ -40,7 +40,7 @@ export function nextGame({ here, games, r = {}, rot = 'fair' }) {
     const g = games.at(-1), w = won(g); let run = 0; for (let i = games.length - 1; i >= 0 && k(won(games[i])) === k(w); i--) run++;
     if (w.length === 2 && run < 3 && w.every(i => i in here)) return done(w, line.filter(i => !w.includes(i)).slice(0, 2));
   }
-  const [p, q, s, t] = line, best = [[[p, q], [s, t]], [[p, s], [q, t]], [[p, t], [q, s]]].map(x => [x, Math.abs(avg(x[0], r) - avg(x[1], r)) + 60 * ((pair[k(x[0])] || 0) + (pair[k(x[1])] || 0))]).sort((x, y) => x[1] - y[1])[0][0];
+  const [p, q, s, t] = line, best = [[[p, q], [s, t]], [[p, s], [q, t]], [[p, t], [q, s]]].map(x => [x, Math.abs(avg(x[0], r) - avg(x[1], r)) + 150 * ((pair[k(x[0])] || 0) + (pair[k(x[1])] || 0))]).sort((x, y) => x[1] - y[1])[0][0];
   return done(...best);
 }
 
@@ -79,4 +79,12 @@ export function weekTime(days) {
   const k = days.filter(d => d && d.known), sum = f => k.reduce((n, d) => n + (d[f] || 0), 0), who = {};
   for (const d of days) if (d) for (const c of d.come) { const w = who[c.id] ??= { id: c.id, n: 0, m: 0, late: 0 }; w.n++; w.m += c.late; if (c.late > 2) w.late++; }
   return { n: k.length, late: sum('late'), gap: sum('gap'), play: sum('play'), avg: k.length ? Math.round(sum('late') / k.length) : null, people: k.some(d => d.people !== null) ? sum('people') : null, who: Object.values(who).map(w => ({ ...w, avg: Math.round(w.m / w.n) })).sort((a, b) => a.avg - b.avg || b.n - a.n) };
+}
+
+// The next games in order, so that everyone knows when they play and when they rest.
+export function forecast({ here, games, r, rot, live, n = 5 }) {
+  const list = [...games], out = []; let ts = Math.max(Date.now(), ...games.map(g => g.ts), ...Object.values(here)) + 1;
+  if (live) list.push({ a: live.a, b: live.b, ts: ts++, games: [{ a: 0, b: 0 }] });
+  for (let i = 0; i < n; i++) { const g = nextGame({ here, games: list, r, rot }); if (!g) break; out.push({ a: g.a, b: g.b, rest: g.wait }); list.push({ a: g.a, b: g.b, ts: ts++, games: [{ a: 0, b: 0 }] }); }
+  return out;
 }

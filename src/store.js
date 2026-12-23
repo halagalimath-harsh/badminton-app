@@ -124,7 +124,7 @@ export function StoreProvider({ gid = null, children }) {
     const pull = async () => {
       const g = x => sb.from(x).select(x === 'live' ? 'data' : x === 'players' ? 'id,data' : 'id,data,deleted,updated_at').eq('group_id', gid);
       const y = since();
-      const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at').eq('group_id', gid).gte('day', keyOf(y)).order('day', { ascending: false }).limit(1000)]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
+      const [p, l, w] = await Promise.all([g('players'), g('live').maybeSingle(), sb.from('attendance').select('day,player_id,coming,here_at,late').eq('group_id', gid).gte('day', keyOf(y)).order('day', { ascending: false }).limit(1000)]); if (p.error || l.error || w.error) throw p.error || l.error || w.error;
       let from = cur.current ? new Date(+new Date(cur.current) - 120000).toISOString() : '1970-01-01T00:00:00Z', all = [];
       for (let i = 0; ; i += 1000) { const r = await g('matches').gte('updated_at', from).order('updated_at').order('id').range(i, i + 999); if (r.error) throw r.error; all = all.concat(r.data); if (r.data.length < 1000) break; }
       let ex = []; for (let i = 0; ; i += 1000) { const r = await sb.from('extras').select('id,data,deleted,by_user').eq('group_id', gid).order('id').range(i, i + 999); if (r.error) throw r.error; ex = ex.concat(r.data); if (r.data.length < 1000) break; }
@@ -140,7 +140,7 @@ export function StoreProvider({ gid = null, children }) {
         for (let ks; (ks = Object.keys(out.current)).length && !dead.current;) {
           setNet(n => n === 'off' ? n : 'busy');
           const kind = ks[0][0], batch = (kind === 'l' ? ks.slice(0, 1) : ks.filter(k => k[0] === kind).slice(0, 200)).map(k => [k, out.current[k]]);
-          const rows = batch.map(([k, x]) => { if (kind === 'l') return { group_id: gid, data: x }; if (kind === 'x') { const { gone, ...data } = x; return { group_id: gid, id: k.slice(2), data, deleted: !!gone }; } if (kind === 'a') return { group_id: gid, day: k.slice(2, 12), player_id: k.slice(13), coming: x.c, here_at: x.h ? new Date(x.h).toISOString() : null }; const id = k.slice(2); if (kind === 'p') return { group_id: gid, id, data: x }; const { gone, ...data } = x; return { group_id: gid, id, data, deleted: !!gone }; });
+          const rows = batch.map(([k, x]) => { if (kind === 'l') return { group_id: gid, data: x }; if (kind === 'x') { const { gone, ...data } = x; return { group_id: gid, id: k.slice(2), data, deleted: !!gone }; } if (kind === 'a') return { group_id: gid, day: k.slice(2, 12), player_id: k.slice(13), coming: x.c, here_at: x.h ? new Date(x.h).toISOString() : null, late: x.l ?? null }; const id = k.slice(2); if (kind === 'p') return { group_id: gid, id, data: x }; const { gone, ...data } = x; return { group_id: gid, id, data, deleted: !!gone }; });
           const { error } = await sb.from(kind === 'l' ? 'live' : kind === 'a' ? 'attendance' : kind === 'x' ? 'extras' : kind === 'p' ? 'players' : 'matches').upsert(rows);
           if (error) throw error;
           const left = { ...out.current }; for (const [k, x] of batch) if (left[k] === x) delete left[k]; out.current = left;

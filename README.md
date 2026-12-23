@@ -4,7 +4,7 @@ An iPhone and Android app for a group that plays badminton every day. It asks wh
 
 People create an account with email and password, then start a private group or join one with a group code. Everyone in the group sees the same players, games and live score.
 
-Each group has one owner. The owner sets the time, manages players, and can change any score or attendance. Members answer, mark who came, play and write scores, and can change a score for one day. The database enforces this (see `supabase/schema.sql`). Scoring keeps working without internet and is sent later.
+Each group has one owner. The owner sets the time, manages players, and can change any score or attendance. The owner invites people by email or username, and they accept in their own app. People may add a photo of themselves, which only their groups can see. Members answer, mark who came, play and write scores, and can change a score for one day. The database enforces this (see `supabase/schema.sql`). Scoring keeps working without internet and is sent later.
 
 Shared costs are a record only: no money moves in the app. Requests for a nearby player show a group's name, place and time to people in the same city, never contact details.
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daily Badminton",
     "slug": "daily-badminton",
-    "version": "7.0.0",
+    "version": "8.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -29,19 +29,27 @@
       "expo-font",
       "expo-asset",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo of yourself, so that your group sees your face.",
+          "cameraPermission": "Take a photo of yourself, so that your group sees your face.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#f4503b"
+          "backgroundColor": "#0b3d31"
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#e8402d",
+          "color": "#0c6b51",
           "sounds": [
             "./assets/wake.wav"
           ]

@@ -25,7 +25,7 @@ export function useNear() {
 export function NearCard({ go }) {
   const { v } = useNear(); if (!v) return null;
   const wait = v.asks.filter(q => q.status === 'asked').length, yes = v.mine.find(q => q.status === 'yes');
-  const [bg, t, s] = wait ? [C.sunL, `${plural(wait, 'player')} can join you`, 'Tap to say yes or no'] : yes ? ['#dff7ec', `You’re in: ${yes.needs.group_name}`, `${when(yes.needs.starts_at)}${yes.needs.place ? ', ' + yes.needs.place : ''}`] : [];
+  const [bg, t, s] = wait ? [C.sunL, `${plural(wait, 'player')} can join you`, 'Tap to say yes or no'] : yes ? ['#e4f2ec', `You’re in: ${yes.needs.group_name}`, `${when(yes.needs.starts_at)}${yes.needs.place ? ', ' + yes.needs.place : ''}`] : [];
   return t ? <Tap onPress={() => go('nearby')} scale={.98} testID="nearcard"><Card bg={bg} style={[st.row, { gap: 12 }]}><View style={{ flex: 1 }}><T s={20} f={F.head}>{t}</T><T s={15}>{s}</T></View><T f={F.bold} c={C.coral}>Open</T></Card></Tap> : null;
 }
 
@@ -38,7 +38,7 @@ export default function Nearby({ go }) {
   const accept = async q => { if (!await act('decide_reply', { n: v.own.id, who: q.user_id, yes: true }, `${q.name} is coming as a guest`)) return; const names = X.active.map(p => p.name.toLowerCase()), id = uid(); let nm = q.name; for (let k = 2; names.includes(nm.toLowerCase()); k++) nm = q.name.slice(0, 15) + ' ' + k; X.change(s => ({ players: { ...s.players, [id]: { name: nm, c: Object.keys(s.players).length % N_COLORS, off: false, g: true } }, att: { ...s.att, [v.own.day]: { ...s.att[v.own.day], [id]: { c: true, h: null } } } })); };
   const open = v?.own && !v.own.closed;
   return <Page title="Find players" onBack={() => go('me')} bar={false}>
-    {!!(er || N.er) && <Card bg="#ffe4df"><T f={F.bold} c="#a82416" testID="err">{er || N.er}</T></Card>}
+    {!!(er || N.er) && <Card bg="#f8ebe8"><T f={F.bold} c="#a82416" testID="err">{er || N.er}</T></Card>}
     {ed ? <Card style={{ gap: 12 }}><Field label="Your city or area" value={city} onChangeText={setCity} testID="city" autoCapitalize="words" maxLength={40} /><T s={14} c={C.mut}>You see groups that wrote the same city.</T><Btn kind="go" title="Save" onPress={saveCity} busy={busy} testID="savecity" /></Card>
       : <View style={[st.row, { justifyContent: 'space-between' }]}><T s={18} f={F.bold}>{N.town}</T><Tap onPress={() => setEd(true)} style={{ padding: 10 }}><T f={F.bold} c={C.coral}>Change</T></Tap></View>}
     {!ed && <><View style={{ gap: 12 }}><H>We need players</H><View />{!m ? <T c={C.mut}>The group owner must set the playing time first.</T> : open || v?.asks.some(q => q.status === 'yes') ? <Card style={{ gap: 14 }}><T f={F.bold}>{open ? `Asking for ${plural(v.own.spots, 'player')}, ${when(v.own.starts_at)}` : 'You have enough players'}</T>{v.asks.filter(q => q.status !== 'left').map(q => <View key={q.user_id} testID="ask" style={{ gap: 8 }}><T s={20} f={F.head}>{q.name}{q.status === 'yes' ? ' is coming' : q.status === 'no' ? ', you said no' : ' can come'}</T>{q.status === 'asked' && <View style={{ flexDirection: 'row', gap: 10 }}><Btn kind="go" outer={{ flex: 1 }} title="Yes, come" onPress={() => accept(q)} testID="accept" /><Btn kind="white" outer={{ flex: 1 }} title="No, thanks" onPress={() => act('decide_reply', { n: v.own.id, who: q.user_id, yes: false })} /></View>}</View>)}{open && !v.asks.length && <T c={C.mut}>No replies yet. Others see it when they open the app.</T>}{open && <Btn kind="white" title="Stop asking" onPress={() => act('close_need', { n: v.own.id }, 'Stopped')} testID="stopneed" />}</Card>
