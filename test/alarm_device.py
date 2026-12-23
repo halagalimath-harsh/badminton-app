@@ -14,9 +14,11 @@ def screen():
         except Exception: time.sleep(2)
     raise SystemExit('screen could not be read')
 def find(key, wait=40):
-    end = time.time() + wait
+    end = time.time() + wait; tries = 0
     while time.time() < end:
-        nodes = list(screen().iter('node'))
+        nodes = list(screen().iter('node')); w = [n for n in nodes if n.get('text') == 'Close app']
+        if w and tries < 4: # the virtual phone's own home screen froze: close it
+            tries += 1; b = list(map(int, re.findall(r'\d+', w[0].get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(6); sh(start); time.sleep(5); end = time.time() + wait; continue
         for n in nodes:
             if n.get('resource-id') == key or n.get('text') == key or n.get('content-desc') == key:
                 b = list(map(int, re.findall(r'\d+', n.get('bounds')))); return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
@@ -47,6 +49,7 @@ sh('date 122318002026.00', ok=False); sh('cmd media_session volume --stream 4 --
 adb('install', '-r', sys.argv[1], t=300)
 if sdk >= 33: sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
 sh('settings put global hide_error_dialogs 1', ok=False) # no pop-ups about the slow virtual phone itself
+time.sleep(20)
 start = f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'
 sh(start); find('tab-me'); time.sleep(6); tap('tab-me'); tap('togroup'); tap('toplan'); tap('saveplan'); time.sleep(4)
 a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
