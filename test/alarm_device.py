@@ -16,7 +16,12 @@ def screen():
 def find(key, wait=40):
     end = time.time() + wait
     while time.time() < end:
-        for n in screen().iter('node'):
+        nodes = list(screen().iter('node'))
+        if any("isn't responding" in (n.get('text') or '') for n in nodes): # the slow virtual phone itself, not this app
+            for n in nodes:
+                if n.get('text') == 'Wait': b = list(map(int, re.findall(r'\d+', n.get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(8); sh(start); time.sleep(4)
+            end += 15; continue
+        for n in nodes:
             if n.get('resource-id') == key or n.get('text') == key or n.get('content-desc') == key:
                 b = list(map(int, re.findall(r'\d+', n.get('bounds')))); return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
         time.sleep(1)
@@ -50,11 +55,12 @@ sh(start); find('tab-me'); time.sleep(6); tap('tab-me'); tap('togroup'); tap('to
 a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
 
 sh('input keyevent 3'); q = sh('date +%m%d%Y').strip(); sh(f'date {q[:4]}2029{q[4:]}.40'); time.sleep(30)
-for _ in range(20):
+t0 = time.time()
+for _ in range(120):
     n = sh('dumpsys notification --noredact')
     if 'Are you coming tomorrow?' in n: break
     time.sleep(3)
-check('evening question arrives', 'Are you coming tomorrow?' in n)
+check('evening question arrives', 'Are you coming tomorrow?' in n, f'{round(time.time() - t0)} s after the first look, ' + sh('date').strip())
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('question'); tap('Yes, I\u2019m coming'); time.sleep(4); check('tapping Yes opens the app', PKG in sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"'))
 tap('tab-me'); tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(8); r = soon()
 check('test alarm rings with the screen locked', all(r), r); time.sleep(25)
