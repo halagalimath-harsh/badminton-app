@@ -17,10 +17,6 @@ def find(key, wait=40):
     end = time.time() + wait
     while time.time() < end:
         nodes = list(screen().iter('node'))
-        if any("isn't responding" in (n.get('text') or '') for n in nodes): # the slow virtual phone itself, not this app
-            for n in nodes:
-                if n.get('text') == 'Wait': b = list(map(int, re.findall(r'\d+', n.get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(8); sh(start); time.sleep(4)
-            end += 15; continue
         for n in nodes:
             if n.get('resource-id') == key or n.get('text') == key or n.get('content-desc') == key:
                 b = list(map(int, re.findall(r'\d+', n.get('bounds')))); return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
@@ -50,6 +46,7 @@ sh('cmd alarm set-timezone Asia/Kolkata', ok=False); sh('setprop persist.sys.tim
 sh('date 122318002026.00', ok=False); sh('cmd media_session volume --stream 4 --set 5', ok=False)
 adb('install', '-r', sys.argv[1], t=300)
 if sdk >= 33: sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+sh('settings put global hide_error_dialogs 1', ok=False) # no pop-ups about the slow virtual phone itself
 start = f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'
 sh(start); find('tab-me'); time.sleep(6); tap('tab-me'); tap('togroup'); tap('toplan'); tap('saveplan'); time.sleep(4)
 a = alarms(); check('alarm is set for the next playing day', any(x.endswith('06:00:00') or ' 06:00:00' in x for x in a), a[:4])
@@ -62,7 +59,7 @@ for _ in range(120):
     time.sleep(3)
 check('evening question arrives', 'Are you coming tomorrow?' in n, f'{round(time.time() - t0)} s after the first look, ' + sh('date').strip())
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('question'); tap('Yes, I\u2019m coming'); time.sleep(4); check('tapping Yes opens the app', PKG in sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"'))
-tap('tab-me'); tap('towake'); tap('testalarm'); sh('input keyevent 26'); time.sleep(8); r = soon()
+tap('tab-me'); tap('towake'); find('testalarm'); time.sleep(3); tap('testalarm'); shot('tapped'); print('after the tap:', [n.get('text') for n in screen().iter('node') if 'ing' in (n.get('text') or '')], alarms()[:2]); sh('input keyevent 26'); time.sleep(8); r = soon()
 check('test alarm rings with the screen locked', all(r), r); time.sleep(25)
 check('it keeps ringing until stopped', all(ringing()), ringing()); sh('input keyevent 224'); time.sleep(2); shot('locked')
 sh('wm dismiss-keyguard'); time.sleep(3); shot('app')
